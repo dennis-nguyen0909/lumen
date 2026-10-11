@@ -9,7 +9,14 @@
     "test": "claude plugin test ."
   },
   "devDependencies": {
-    "typescript": "5.9.3",
-    "esbuild": "0.25.10"
+    "@types/bun": "^1.4.2",
+    "beautiful-mermaid": "^1.1.3",
+    "esbuild": "0.25.10",
+    "mdast-util-from-markdown": "^2.1.0",
+    "mdast-util-gfm": "^3.1.0",
+    "mdast-util-math": "^3.0.0",
+    "micromark-extension-gfm": "^3.0.0",
+    "micromark-extension-math": "^3.1.0",
+    "typescript": "5.9.3"
   }
 }

@@ -1,0 +1,50 @@
+import type { RenderNode } from 'claude-code'
+import type { Block, RenderCtx } from '../contracts'
+import { renderAlert } from './alert'
+import { renderCode } from './code'
+import { renderDetails } from './details'
+import { renderHeading } from './heading'
+import { renderInline } from './inline'
+import { renderList } from './list'
+import { renderFootnotes, renderHtml, renderMath, renderRule } from './misc'
+import { renderQuote } from './quote'
+import type { Base } from './style'
+import { renderTable } from './table'
+
+export const renderBlock = (block: Block, ctx: RenderCtx, path: string, depth: number, base?: Base): RenderNode => {
+  switch (block.type) {
+    case 'heading':
+      return renderHeading(block, ctx)
+    case 'paragraph':
+      return renderInline(block.children, ctx, base)
+    case 'code':
+      return renderCode(block, ctx, path)
+    case 'quote':
+      return renderQuote(block, ctx, path, depth)
+    case 'alert':
+      return renderAlert(block, ctx, path, depth)
+    case 'list':
+      return renderList(block, ctx, path, depth)
+    case 'table':
+      return renderTable(block, ctx, path)
+    case 'rule':
+      return renderRule(ctx)
+    case 'details':
+      return renderDetails(block, ctx, path, depth)
+    case 'math':
+      return renderMath(block, ctx)
+    case 'html':
+      return renderHtml(block, ctx)
+    case 'footnotes':
+      return renderFootnotes(block, ctx, path, depth)
+  }
+}
+
+export const renderChildren = (blocks: readonly Block[], ctx: RenderCtx, path: string, depth: number, base?: Base, tight = false): RenderNode => {
+  const { Box } = ctx.el
+  return (
+    <Box flexDirection="column" {...(tight ? {} : { gap: 1 })}>
+      {blocks.map((b, i) => renderBlock(b, ctx, `${path}.${i}`, depth, base))}
+    </Box>
+  )
+}

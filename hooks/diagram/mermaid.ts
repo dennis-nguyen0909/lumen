@@ -1,0 +1,65 @@
+import type { DiagramResult } from '../contracts'
+import { renderMermaidAscii } from '../vendor/mermaid-text.js'
+import { detectKind, stripPreamble, summarize } from './meta'
+import { paint } from './paint'
+import { cellWidth, fail, maxWidth } from './text'
+import { chartWidth, renderChart } from './xychart'
+
+const PAD = '﷐'
+const MAX_SOURCE = 8000
+const DIRECTION = /^(\s*(?:flowchart|graph))(?:[ \t]+(LR|RL|TD|TB|BT))?(?=[ \t]*(?:;|\n|$))/i
+const EDGE_LABEL = /(-[-.=]+\s*)"([^"\n]+)"(\s*[-.=]+>)|\|([^|\n]+)\|/g
+
+const pad = (source: string): string => Array.from(source).map(ch => (cellWidth(ch.codePointAt(0)!) === 2 ? ch + PAD : ch)).join('')
+
+const cap = (label: string, max: number): string => {
+  const chars = Array.from(label.replace(/<br\s*\/?>/gi, ' ').replace(/\s+/g, ' ').trim())
+  return chars.length > max ? `${chars.slice(0, max - 1).join('').trimEnd()}…` : chars.join('')
+}
+
+const shorten = (source: string, max: number): string =>
+  source.replace(EDGE_LABEL, (_m, open, quoted, close, piped) => (quoted !== undefined ? `${open}"${cap(quoted, max)}"${close}` : `|${cap(piped, max)}|`))
+
+const flip = (source: string): string | null => {
+  const m = DIRECTION.exec(source)
+  return m ? source.replace(DIRECTION, `$1 ${/^(LR|RL)$/i.test(m[2] ?? '') ? 'TD' : 'LR'}`) : null
+}
+
+const tidy = (art: string): string =>
+  art
+    .replaceAll(PAD, '')
+    .replace(/[ \t]+$/gm, '')
+    .replace(/▶/g, '►')
+    .replace(/◀/g, '◄')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/^\n+|\s+$/g, '')
+
+const draw = (source: string, kind: string, columns: number): string => {
+  const text = pad(stripPreamble(source)).replace(/(-->|-\.->|==>|---|-\.-|===)[ \t]+\|/g, '$1|')
+  const render = (t: string) => renderMermaidAscii(t, { useAscii: false, colorMode: 'none', paddingX: 3, paddingY: 1 })
+  return tidy(kind === 'xychart' ? renderChart(text, chartWidth(columns), render) : render(text))
+}
+
+export const drawMermaid = (source: string, columns: number): DiagramResult => {
+  const kind = detectKind(source)
+  if (source.length > MAX_SOURCE) return fail(kind, `diagram source too large: ${source.length} chars, limit ${MAX_SOURCE}`)
+  const flipped = kind === 'flowchart' ? flip(stripPreamble(source)) : null
+  const variants = [source, ...(flipped ? [flipped] : [])].flatMap(base => [base, shorten(base, 24), shorten(base, 12)])
+  let need = Infinity
+  let error = ''
+  const seen = new Set<string>()
+  for (const variant of variants) {
+    if (seen.has(variant)) continue
+    seen.add(variant)
+    try {
+      const art = draw(variant, kind, columns)
+      const lines = art.split('\n')
+      const wide = maxWidth(lines)
+      if (wide <= columns) return { ok: true, kind, lines, colors: paint(lines), alt: summarize(kind, source) }
+      need = Math.min(need, wide)
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e)
+    }
+  }
+  return fail(kind, need < Infinity ? `too wide: needs ${need} cols, have ${columns}` : `cannot render ${kind || 'diagram'}: ${error || 'unsupported syntax'}`)
+}
