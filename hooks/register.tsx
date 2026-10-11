@@ -409,7 +409,7 @@ export const register: Register = async (on, options) => {
   on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
     const style = String(options.promptStyle ?? 'bubble') as PromptStyle
     const kind = e.props.origin.kind
-    const own = kind === 'composer' || kind === 'bridge' || (kind === 'unclassified' && !e.props.from && !e.props.task)
+    const own = (kind === 'composer' || kind === 'bridge') && !e.props.from && !e.props.task
     if (style === 'off' || isLinear || e.props.isExpanded || !own || e.props.text.trim() === '') return next(e)
     const ctx = await ctxFor($, e)
     return asElement(promptBubble(e.props.text, style, ctx), ctx)

@@ -70,8 +70,10 @@ export const shortenPath = (path: string, cwd: string, home: string): string => 
 export const callTarget = (input: unknown, places: { cwd: string; home: string }): string | undefined => {
   const raw = field(input, TARGETS)
   if (raw === undefined) return undefined
-  const first = raw.split('\n')[0]!.trim()
-  return first.startsWith('/') ? shortenPath(first, places.cwd, places.home) : first
+  const lines = raw.trim().split('\n')
+  const first = lines[0]!.trim()
+  const more = lines.length > 1 ? ` (+${lines.length - 1} more line${lines.length === 2 ? '' : 's'})` : ''
+  return (first.startsWith('/') ? shortenPath(first, places.cwd, places.home) : first) + more
 }
 
 export const callLabel = (call: { tool: string; input: unknown }, places: { cwd: string; home: string }): string => {
