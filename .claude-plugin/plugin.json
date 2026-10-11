@@ -26,7 +26,7 @@
     "theme": {
       "type": "string",
       "title": "Theme",
-      "description": "Color palette. okabe-ito and high-contrast are colorblind-safe.",
+      "description": "Color palette (18). okabe-ito and high-contrast are colorblind-safe; random picks a dark palette each time lumen loads.",
       "default": "catppuccin-mocha",
       "options": [
         "catppuccin-mocha",
@@ -35,11 +35,19 @@
         "dracula",
         "nord",
         "gruvbox-dark",
+        "gruvbox-light",
         "github-dark",
         "github-light",
+        "rose-pine",
+        "rose-pine-dawn",
+        "everforest",
+        "one-dark",
+        "solarized-dark",
+        "solarized-light",
         "okabe-ito",
         "high-contrast",
-        "mono"
+        "mono",
+        "random"
       ]
     },
     "band": {
@@ -192,6 +200,108 @@
       "title": "ASCII diagrams",
       "description": "Use + - | instead of box-drawing characters in diagrams.",
       "default": false
+    },
+    "backgroundColor": {
+      "type": "string",
+      "title": "background color",
+      "description": "Override the theme's background color: #rgb, #rrggbb, rgb(r,g,b), ansi256(n) or a name like red. Empty keeps the theme.",
+      "default": ""
+    },
+    "accentColor": {
+      "type": "string",
+      "title": "accent color",
+      "description": "Override the theme's accent color: #rgb, #rrggbb, rgb(r,g,b), ansi256(n) or a name like red. Empty keeps the theme.",
+      "default": ""
+    },
+    "textColor": {
+      "type": "string",
+      "title": "text color",
+      "description": "Override the theme's text color: #rgb, #rrggbb, rgb(r,g,b), ansi256(n) or a name like red. Empty keeps the theme.",
+      "default": ""
+    },
+    "mutedColor": {
+      "type": "string",
+      "title": "muted color",
+      "description": "Override the theme's muted color: #rgb, #rrggbb, rgb(r,g,b), ansi256(n) or a name like red. Empty keeps the theme.",
+      "default": ""
+    },
+    "headingColor": {
+      "type": "string",
+      "title": "heading color",
+      "description": "Override the theme's heading color: #rgb, #rrggbb, rgb(r,g,b), ansi256(n) or a name like red. Empty keeps the theme.",
+      "default": ""
+    },
+    "tableHeaderColor": {
+      "type": "string",
+      "title": "tableHeader color",
+      "description": "Override the theme's tableHeader color: #rgb, #rrggbb, rgb(r,g,b), ansi256(n) or a name like red. Empty keeps the theme.",
+      "default": ""
+    },
+    "borderColor": {
+      "type": "string",
+      "title": "border color",
+      "description": "Override the theme's border color: #rgb, #rrggbb, rgb(r,g,b), ansi256(n) or a name like red. Empty keeps the theme.",
+      "default": ""
+    },
+    "numberColor": {
+      "type": "string",
+      "title": "number color",
+      "description": "Override the theme's number color: #rgb, #rrggbb, rgb(r,g,b), ansi256(n) or a name like red. Empty keeps the theme.",
+      "default": ""
+    },
+    "pathColor": {
+      "type": "string",
+      "title": "path color",
+      "description": "Override the theme's path color: #rgb, #rrggbb, rgb(r,g,b), ansi256(n) or a name like red. Empty keeps the theme.",
+      "default": ""
+    },
+    "linkColor": {
+      "type": "string",
+      "title": "link color",
+      "description": "Override the theme's link color: #rgb, #rrggbb, rgb(r,g,b), ansi256(n) or a name like red. Empty keeps the theme.",
+      "default": ""
+    },
+    "inlineCodeColor": {
+      "type": "string",
+      "title": "inlineCode color",
+      "description": "Override the theme's inlineCode color: #rgb, #rrggbb, rgb(r,g,b), ansi256(n) or a name like red. Empty keeps the theme.",
+      "default": ""
+    },
+    "successColor": {
+      "type": "string",
+      "title": "success color",
+      "description": "Override the theme's success color: #rgb, #rrggbb, rgb(r,g,b), ansi256(n) or a name like red. Empty keeps the theme.",
+      "default": ""
+    },
+    "warningColor": {
+      "type": "string",
+      "title": "warning color",
+      "description": "Override the theme's warning color: #rgb, #rrggbb, rgb(r,g,b), ansi256(n) or a name like red. Empty keeps the theme.",
+      "default": ""
+    },
+    "dangerColor": {
+      "type": "string",
+      "title": "danger color",
+      "description": "Override the theme's danger color: #rgb, #rrggbb, rgb(r,g,b), ansi256(n) or a name like red. Empty keeps the theme.",
+      "default": ""
+    },
+    "infoColor": {
+      "type": "string",
+      "title": "info color",
+      "description": "Override the theme's info color: #rgb, #rrggbb, rgb(r,g,b), ansi256(n) or a name like red. Empty keeps the theme.",
+      "default": ""
+    },
+    "tipColor": {
+      "type": "string",
+      "title": "tip color",
+      "description": "Override the theme's tip color: #rgb, #rrggbb, rgb(r,g,b), ansi256(n) or a name like red. Empty keeps the theme.",
+      "default": ""
+    },
+    "importantColor": {
+      "type": "string",
+      "title": "important color",
+      "description": "Override the theme's important color: #rgb, #rrggbb, rgb(r,g,b), ansi256(n) or a name like red. Empty keeps the theme.",
+      "default": ""
     }
   }
 }

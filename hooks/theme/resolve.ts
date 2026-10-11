@@ -1,6 +1,6 @@
 import type { Theme, ThemeTokens } from '../contracts'
-import { downsample, type ColorDepth } from './color'
-import { PRESETS } from './presets'
+import { downsample, parseColor, type ColorDepth } from './color'
+import { DARK_PRESETS, PRESETS } from './presets'
 
 export type ThemeEnv = {
   NO_COLOR?: string
@@ -14,6 +14,26 @@ export type ResolveInput = {
   name?: string
   env: ThemeEnv
   overrides?: Partial<Record<keyof ThemeTokens, string>>
+  rand?: () => number
+}
+
+export const OVERRIDE_KEYS: readonly Exclude<keyof ThemeTokens, 'series'>[] = [
+  'background', 'accent', 'text', 'muted', 'heading', 'tableHeader', 'border', 'number', 'path', 'link',
+  'inlineCode', 'success', 'warning', 'danger', 'info', 'tip', 'important',
+]
+
+export const overridesFromOptions = (options: Record<string, unknown>): Partial<Record<keyof ThemeTokens, string>> => {
+  const out: Partial<Record<keyof ThemeTokens, string>> = {}
+  for (const key of OVERRIDE_KEYS) {
+    const value = options[`${key}Color`]
+    if (typeof value === 'string' && parseColor(value.trim()) !== null) out[key] = value.trim()
+  }
+  return out
+}
+
+export const pickRandomPreset = (rand: () => number = Math.random): string => {
+  const index = Math.floor(rand() * DARK_PRESETS.length)
+  return DARK_PRESETS[Math.max(0, Math.min(DARK_PRESETS.length - 1, Number.isFinite(index) ? index : 0))] as string
 }
 
 export type ResolvedTheme = Theme & { depth: ColorDepth }
@@ -34,14 +54,15 @@ export const detectDepth = (env: ThemeEnv): ColorDepth => {
 
 export const resolveTheme = (input: ResolveInput): ResolvedTheme => {
   const noColor = typeof input.env.NO_COLOR === 'string' && input.env.NO_COLOR !== ''
-  const base = noColor ? PRESETS['mono'] : (input.name ? PRESETS[input.name] : undefined) ?? PRESETS[DEFAULT_THEME]
+  const name = input.name === 'random' ? pickRandomPreset(input.rand) : input.name
+  const base = noColor ? PRESETS['mono'] : (name ? PRESETS[name] : undefined) ?? PRESETS[DEFAULT_THEME]
   const theme = base as Theme
   const depth = detectDepth(input.env)
   const merged: Record<string, unknown> = { ...theme.tokens }
   const overrides = input.overrides ?? {}
   for (const key of Object.keys(overrides)) {
     const value = (overrides as Record<string, string | undefined>)[key]
-    if (key !== 'series' && typeof value === 'string' && key in merged) merged[key] = value
+    if (key !== 'series' && typeof value === 'string' && key in merged && parseColor(value.trim()) !== null) merged[key] = value.trim()
   }
   const tokens: Record<string, unknown> = {}
   for (const key of Object.keys(merged)) {

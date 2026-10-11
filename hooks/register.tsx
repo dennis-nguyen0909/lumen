@@ -17,7 +17,7 @@ import { editDiffCard, quietRow, writeCard } from './render/toolrows'
 import { toolCallRow, toolGroupRow } from './render/toolgroup'
 import { clockSuffix, promptBubble } from './render/prompt'
 import type { PromptStyle } from './render/prompt'
-import { PRESETS, PRESET_NAMES, resolveTheme } from './theme'
+import { PRESETS, PRESET_NAMES, overridesFromOptions, resolveTheme } from './theme'
 import type { ResolvedTheme } from './theme'
 
 const PANE = 'lumen-outline'
@@ -114,6 +114,8 @@ const rememberInput = (id: string, input: unknown) => {
 const READ_TOOLS = new Set(['Read', 'Grep', 'Glob', 'Bash', 'WebFetch', 'WebSearch', 'LS'])
 
 
+let themeOverrides: ReturnType<typeof overridesFromOptions> = {}
+
 async function loadTheme($: EngineInterface, name: string) {
   const env = {
     NO_COLOR: await $.env.get('NO_COLOR'),
@@ -123,7 +125,7 @@ async function loadTheme($: EngineInterface, name: string) {
     TERM_PROGRAM: await $.env.get('TERM_PROGRAM'),
   }
   themeEnv = env
-  theme = resolveTheme({ name, env })
+  theme = resolveTheme({ name, env, overrides: themeOverrides })
 }
 
 const copy = async ($: EngineInterface, text: string, surface?: RenderSurface) => {
@@ -249,6 +251,7 @@ export const register: Register = async (on, options) => {
   if (options.enabled === false) return
   isLinear = options.linear === true
   graphicsOn = options.graphics !== 'text'
+  themeOverrides = overridesFromOptions(options as Record<string, unknown>)
   clockMode = pick(options.clock, ['off', '24h', '12h'] as const, 'off')
   renderStyle = {
     headingStyle: pick(options.headingStyle, ['banner', 'bold', 'underline', 'uppercase'] as const, 'banner'),
@@ -274,7 +277,9 @@ export const register: Register = async (on, options) => {
   })
 
   on('command.run', { command: 'lumen' }, async ($, e) => {
-    const [sub = '', ...rest] = e.args.trim().split(/\s+/).filter(Boolean)
+    const parts = e.args.trim().split(/\s+/).filter(Boolean)
+    if (parts[0] && (PRESET_NAMES.includes(parts[0]) || parts[0] === 'random')) parts.unshift('theme')
+    const [sub = '', ...rest] = parts
     if (sub === '' || sub === 'help') return { text: HELP }
     if (sub === 'demo') return { text: DEMO }
     if (sub === 'outline') {
@@ -312,7 +317,7 @@ export const register: Register = async (on, options) => {
     }
     if (sub === 'theme') {
       const name = rest[0] ?? ''
-      if (!PRESET_NAMES.includes(name)) return { text: `Themes: ${PRESET_NAMES.join(', ')}` }
+      if (!PRESET_NAMES.includes(name) && name !== 'random') return { text: `Unknown theme “${name}”. Themes: ${PRESET_NAMES.join(', ')}, random` }
       const result = await $.config.set({ key: `${$.plugin.name}.theme`, value: name })
       if (result.deny) return { text: `Could not switch theme: ${result.deny}` }
       await loadTheme($, name)

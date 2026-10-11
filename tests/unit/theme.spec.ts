@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test'
-import { PRESETS, contrastRatio, detectDepth, downsample, ensureContrast, parseColor, resolveTheme } from '../../hooks/theme'
+import { DARK_PRESETS, OVERRIDE_KEYS, PRESETS, contrastRatio, detectDepth, downsample, ensureContrast, overridesFromOptions, parseColor, resolveTheme } from '../../hooks/theme'
 import type { ThemeTokens } from '../../hooks/contracts'
 
 const TOKEN_KEYS: (keyof ThemeTokens)[] = [
@@ -11,6 +11,7 @@ const READABLE: (keyof ThemeTokens)[] = ['text', 'heading', 'tableHeader', 'link
 const NAMES = [
   'catppuccin-mocha', 'catppuccin-latte', 'tokyo-night', 'dracula', 'nord', 'gruvbox-dark',
   'github-dark', 'github-light', 'okabe-ito', 'high-contrast', 'mono',
+  'gruvbox-light', 'rose-pine', 'rose-pine-dawn', 'everforest', 'one-dark', 'solarized-dark', 'solarized-light',
 ]
 const nonMono = Object.values(PRESETS).filter(t => !t.isMono)
 
@@ -135,3 +136,52 @@ describe('resolveTheme', () => {
     expect(t.tokens.accent).toBe('#123456')
   })
 })
+
+describe('random theme and overrides', () => {
+  const env = { COLORTERM: 'truecolor' }
+
+  test('18 presets, dark list excludes light and mono', () => {
+    expect(Object.keys(PRESETS).length).toBe(18)
+    for (const name of DARK_PRESETS) {
+      expect(PRESETS[name]!.isDark).toBe(true)
+      expect(PRESETS[name]!.isMono).toBe(false)
+    }
+    expect(DARK_PRESETS).not.toContain('mono')
+    expect(DARK_PRESETS).not.toContain('catppuccin-latte')
+    expect(DARK_PRESETS).toContain('one-dark')
+  })
+
+  test('random picks a dark preset via injected rand', () => {
+    expect(resolveTheme({ name: 'random', env, rand: () => 0 }).name).toBe(DARK_PRESETS[0]!)
+    expect(resolveTheme({ name: 'random', env, rand: () => 0.999999 }).name).toBe(DARK_PRESETS[DARK_PRESETS.length - 1]!)
+    for (let i = 0; i < 40; i++) expect(resolveTheme({ name: 'random', env, rand: () => i / 40 }).isDark).toBe(true)
+  })
+
+  test('NO_COLOR still wins over random', () => {
+    expect(resolveTheme({ name: 'random', env: { NO_COLOR: '1' }, rand: () => 0 }).isMono).toBe(true)
+  })
+
+  test('overridesFromOptions parses hex, rgb, ansi256, names and ignores bad values', () => {
+    const o = overridesFromOptions({ numberColor: '#f80', tableHeaderColor: 'rgb(1, 2, 3)', accentColor: 'ansi256(200)', linkColor: 'cyan', pathColor: 'nope', textColor: 5, headingColor: '' })
+    expect(o).toEqual({ number: '#f80', tableHeader: 'rgb(1, 2, 3)', accent: 'ansi256(200)', link: 'cyan' })
+    expect(OVERRIDE_KEYS).toContain('background')
+    expect(OVERRIDE_KEYS).not.toContain('series' as never)
+    expect(OVERRIDE_KEYS.length).toBe(17)
+  })
+
+  test('overrides survive resolveTheme at each depth', () => {
+    const o = overridesFromOptions({ numberColor: 'ansi256(200)', pathColor: '#112233', linkColor: 'bogus' })
+    const tc = resolveTheme({ name: 'nord', env, overrides: o })
+    expect(tc.tokens.number).toBe(parseHex(200))
+    expect(tc.tokens.path).toBe('#112233')
+    expect(tc.tokens.link).toBe(PRESETS['nord']!.tokens.link)
+    const x256 = resolveTheme({ name: 'nord', env: { FORCE_COLOR: '2' }, overrides: o })
+    expect(x256.tokens.number).toBe('ansi256(200)')
+    expect(resolveTheme({ name: 'nord', env, overrides: { number: 'bogus' } }).tokens.number).toBe(PRESETS['nord']!.tokens.number)
+  })
+})
+
+const parseHex = (n: number): string => {
+  const rgb = parseColor(`ansi256(${n})`)!
+  return `#${rgb.map(v => v.toString(16).padStart(2, '0')).join('')}`
+}

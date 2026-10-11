@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import type { Block, GraphicResult, RenderCtx } from '../../hooks/contracts'
-import { drawGraphic, graphicAxis } from '../../hooks/diagram/index'
+import { DEFAULT_STYLE, type Block, type DiagramResult, type GraphicResult, type RenderCtx } from '../../hooks/contracts'
+import { clearGraphicCache, drawGraphic, graphicAxis } from '../../hooks/diagram/index'
 import { cellWidth } from '../../hooks/diagram/text'
 import { renderBlocks } from '../../hooks/render'
 import { fakeElements, makeCtx, ofType, textOf, type TNode } from './harness'
@@ -206,5 +206,49 @@ describe('ascii dump', () => {
   test('bar chart', () => {
     const r = raster('mermaid', BAR, 40)
     console.log(dump(decode(r)))
+  })
+})
+
+describe('diagram render modes', () => {
+  const flow = (isOpen: boolean): Block => ({ type: 'code', lang: 'mermaid', meta: null, value: 'flowchart TD\nA --> B', isOpen })
+  const art: DiagramResult = { ok: true, kind: 'flowchart', lines: ['┌─┐', '│A│', '└─┘'], colors: null, alt: 'a box' }
+  const run = (block: Block, over: Partial<RenderCtx> = {}) => {
+    const ctx = makeCtx({ drawDiagram: () => art, ...over })
+    return { ctx, tree: renderBlocks([block], ctx) as unknown as TNode }
+  }
+
+  test('open fence shows source without a note or drawing', () => {
+    const { tree, ctx } = run(flow(true))
+    expect(textOf(tree)).not.toContain('drawing')
+    expect(ofType(tree, 'Code').length).toBe(1)
+    expect(ctx.calls.diagrams.length).toBe(0)
+  })
+
+  test('mermaid=false renders plain code with no note and no draw', () => {
+    let drawn = 0
+    const { tree } = run(flow(false), { style: { ...DEFAULT_STYLE, mermaid: false }, drawDiagram: () => { drawn++; return art } })
+    expect(drawn).toBe(0)
+    expect(ofType(tree, 'Code').length).toBe(1)
+    expect(textOf(tree)).not.toContain('diagram not drawn')
+  })
+
+  test('mermaidAscii swaps box drawing characters', () => {
+    const plain = run(flow(false))
+    expect(textOf(plain.tree)).toContain('┌─┐')
+    const ascii = run(flow(false), { style: { ...DEFAULT_STYLE, mermaidAscii: true } })
+    expect(textOf(ascii.tree)).toContain('+-+')
+    expect(textOf(ascii.tree)).not.toContain('┌')
+  })
+})
+
+describe('graphic cache', () => {
+  test('same inputs return the memoized object, different surface does not', () => {
+    clearGraphicCache()
+    const a = drawGraphic('mermaid', BAR, 80, 'terminal', palette)
+    expect(drawGraphic('mermaid', BAR, 80, 'terminal', palette)).toBe(a)
+    expect(drawGraphic('mermaid', BAR, 80, 'desktop', palette)).not.toBe(a)
+    expect(drawGraphic('mermaid', BAR, 80, 'terminal', { ...palette, text: '#000000' })).not.toBe(a)
+    clearGraphicCache()
+    expect(drawGraphic('mermaid', BAR, 80, 'terminal', palette)).not.toBe(a)
   })
 })
