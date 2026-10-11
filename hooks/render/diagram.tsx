@@ -56,6 +56,17 @@ const colorRuns = (line: string, row: readonly (string | null)[] | undefined, ct
   return runs
 }
 
+const KIND_TITLES: Record<string, string> = {
+  pie: 'Pie chart', gantt: 'Gantt chart', xychart: 'Chart', 'xychart-beta': 'Chart', timeline: 'Timeline', mindmap: 'Mind map', gitgraph: 'Git graph',
+  graph: 'Flowchart', flowchart: 'Flowchart', sequencediagram: 'Sequence diagram', statediagram: 'State diagram', 'statediagram-v2': 'State diagram',
+  classdiagram: 'Class diagram', erdiagram: 'ER diagram', chart: 'Chart', sparkline: 'Sparkline',
+}
+
+export const kindTitle = (node: CodeBlock): string => {
+  const first = (node.value.trim().split(/\s+/)[0] ?? '').toLowerCase()
+  return KIND_TITLES[first] ?? KIND_TITLES[(node.lang ?? '').toLowerCase()] ?? 'Diagram'
+}
+
 const buttons = (ctx: RenderCtx, key: string, source: string, art: string): RenderNode => {
   const { Box, Button } = ctx.el
   return (
@@ -82,15 +93,22 @@ const renderGraphic = (result: GraphicResult, node: CodeBlock, ctx: RenderCtx, p
   if (result.kind === 'raster' && ctx.surface === 'terminal') {
     const { Box, Text, Button, Raster } = ctx.el as Extract<Elements, { Raster: unknown }>
     const axis = graphicAxis(result)
+    const hi = axis?.hi ?? ''
+    const lo = axis?.lo ?? ''
+    const gutter = axis?.hi !== undefined ? Math.max(Array.from(hi).length, Array.from(lo).length) + 1 : 0
+    const ticks = Array.from({ length: result.rows }, (_, r) => (r === 0 ? hi : r === result.rows - 1 ? lo : '').padStart(gutter - 1, ' ') + (gutter ? ' ' : ''))
     return (
       <Box flexDirection="column">
         <Box flexDirection="row" columnGap={2}>
-          {result.title ? <Text bold>{result.title}</Text> : <Text {...mutedProps(ctx)}>{node.lang ?? 'chart'}</Text>}
+          <Text bold {...tint(ctx, ctx.theme.tokens.heading)}>{result.title ?? kindTitle(node)}</Text>
           {copy(Button)}
         </Box>
-        <Raster key={`${ctx.messageId}:raster:${path}`} columns={result.columns} rows={result.rows} cells={result.cells} />
-        {axis?.x ? <Text {...mutedProps(ctx)} wrap="truncate-end">{axis.x}</Text> : null}
-        {axis?.y ? <Text {...mutedProps(ctx)} wrap="truncate-end">{axis.y}</Text> : null}
+        {axis?.title ? <Text {...mutedProps(ctx)}>{axis.title}</Text> : null}
+        <Box flexDirection="row">
+          {gutter ? <Text {...mutedProps(ctx)}>{ticks.join('\n')}</Text> : null}
+          <Raster key={`${ctx.messageId}:raster:${path}`} columns={result.columns} rows={result.rows} cells={result.cells} />
+        </Box>
+        {axis?.x ? <Text {...mutedProps(ctx)} wrap="truncate-end">{' '.repeat(gutter)}{axis.x}</Text> : null}
         {result.legend.length ? (
           <Box flexDirection="row" columnGap={2} flexWrap="wrap">
             {result.legend.map(entry => (
@@ -139,15 +157,18 @@ export const renderDiagram = (node: CodeBlock, ctx: RenderCtx, path: string, dra
       </Box>
     )
   }
-  const grid = result.colors
+  const title = /^\s*title\s+["']?(.+?)["']?\s*$/m.exec(node.value)?.[1]?.trim()
+  const lifted = title !== undefined && result.lines[0]?.trim() === title
+  const lines = lifted ? result.lines.slice(1) : result.lines
+  const grid = result.colors && lifted ? result.colors.slice(1) : result.colors
   return (
     <Box flexDirection="column">
       <Box flexDirection="row" columnGap={2}>
-        <Text {...mutedProps(ctx)}>{result.kind}</Text>
+        <Text bold {...tint(ctx, ctx.theme.tokens.heading)}>{lifted ? title : kindTitle(node)}</Text>
         {buttons(ctx, key, node.value, result.lines.join('\n'))}
       </Box>
       <Box flexDirection="column">
-        {result.lines.map((line, r) => {
+        {lines.map((line, r) => {
           if (!grid) return <Text wrap="truncate-end">{line}</Text>
           return (
             <Text wrap="truncate-end">

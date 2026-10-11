@@ -130,7 +130,7 @@ export const band = (data: BandData, ctx: RenderCtx, meter: (p: number, w: numbe
   parts.push(
     <Text>
       <Text {...mutedProps(ctx)}>ctx </Text>
-      <Text {...tint(ctx, levelColor(ctx, p ?? 0))}>{meter(p ?? 0, narrow ? 6 : 10)} {p === null ? '—' : `${Math.round(p)}%`}</Text>
+      {p === null ? <Text {...mutedProps(ctx)}>waiting for first reply</Text> : <Text {...tint(ctx, levelColor(ctx, p))}>{meter(p, narrow ? 6 : 10)} {Math.round(p)}%</Text>}
       {!narrow && data.contextTokens ? <Text {...mutedProps(ctx)}> {data.contextTokens}</Text> : ''}
     </Text>,
   )
@@ -175,6 +175,31 @@ export const band = (data: BandData, ctx: RenderCtx, meter: (p: number, w: numbe
 export type OutlineTurn = { index: number; prompt: string; codeBlocks: number; tools: number }
 export type OutlineFile = { file: string; added: number; removed: number }
 
+export const paneFrame = (ctx: RenderCtx, children: RenderNode[]): RenderNode => {
+  const { Box } = ctx.el
+  const bg = ctx.theme.isMono ? {} : { backgroundColor: ctx.theme.tokens.background }
+  return (
+    <Box flexDirection="column" flexGrow={1} paddingX={1} {...bg}>
+      {children}
+    </Box>
+  )
+}
+
+export const sectionHeader = (label: string, count: number | null, ctx: RenderCtx): RenderNode => {
+  const { Box, Text } = ctx.el
+  const t = ctx.theme.tokens
+  const head = count === null ? label : `${label} · ${count}`
+  const rule = '─'.repeat(Math.max(0, ctx.columns - Array.from(head).length - 3))
+  return (
+    <Box flexDirection="row" marginTop={1}>
+      <Text bold {...tint(ctx, t.accent)}>{head} </Text>
+      <Text {...mutedProps(ctx)}>{rule}</Text>
+    </Box>
+  )
+}
+
+const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
+
 export const outline = (
   turns: readonly OutlineTurn[],
   files: readonly OutlineFile[],
@@ -185,32 +210,46 @@ export const outline = (
   const { Box, Text, Button } = ctx.el
   const t = ctx.theme.tokens
   const fileRoom = Math.min(files.length, Math.max(3, Math.floor(room / 3)))
-  const turnRoom = Math.max(3, room - fileRoom - 4)
+  const turnRoom = Math.max(2, Math.floor((room - fileRoom - 6) / 2))
   const shownTurns = turns.slice(-turnRoom)
-  const width = Math.max(10, ctx.columns - 14)
-  return (
-    <Box flexDirection="column">
-      <Text bold {...tint(ctx, t.heading)}>Turns ({turns.length})</Text>
-      {turns.length === 0 ? <Text {...mutedProps(ctx)}>No turns yet.</Text> : ''}
-      {shownTurns.map(turn => (
-        <Box flexDirection="row" columnGap={1}>
-          <Text {...tint(ctx, t.number)}>#{turn.index}</Text>
-          <Text wrap="truncate-end">{turn.prompt.replace(/\s+/g, ' ').slice(0, width)}</Text>
-          {turn.codeBlocks > 0 ? (
-            <Button key={`copy-turn-${turn.index}`} plain dimColor label={`⧉${turn.codeBlocks}`} onPress={() => actions.copyTurn(turn.index)} />
-          ) : ''}
+  const width = Math.max(10, ctx.columns - 8)
+  const maxChange = Math.max(1, ...files.map(f => f.added + f.removed))
+  const last = turns[turns.length - 1]?.index
+  const body: RenderNode[] = [sectionHeader('Turns', turns.length, ctx)]
+  if (turns.length === 0) body.push(<Text {...mutedProps(ctx)}>No turns yet.</Text>)
+  if (turns.length > shownTurns.length) body.push(<Text {...mutedProps(ctx)}>… {turns.length - shownTurns.length} earlier</Text>)
+  for (const turn of shownTurns) {
+    const meta = [turn.codeBlocks > 0 ? plural(turn.codeBlocks, 'code block') : '', turn.tools > 0 ? plural(turn.tools, 'tool call') : ''].filter(Boolean).join(' · ')
+    body.push(
+      <Box flexDirection="column">
+        <Box flexDirection="row">
+          <Text bold {...tint(ctx, turn.index === last ? t.accent : t.number)}>{turn.index === last ? '▸' : ' '}{String(turn.index).padStart(3, ' ')}  </Text>
+          <Text wrap="truncate-end" {...tint(ctx, t.text)}>{turn.prompt.replace(/\s+/g, ' ').slice(0, width)}</Text>
         </Box>
-      ))}
-      <Text> </Text>
-      <Text bold {...tint(ctx, t.heading)}>Files touched ({files.length})</Text>
-      {files.length === 0 ? <Text {...mutedProps(ctx)}>No edits yet.</Text> : ''}
-      {files.slice(-fileRoom).map(f => (
-        <Box flexDirection="row" columnGap={1}>
-          <Text {...tint(ctx, t.success)}>+{f.added}</Text>
-          <Text {...tint(ctx, t.danger)}>−{f.removed}</Text>
-          <Button key={`file-${f.file}`} plain label={shortPath(f.file, Math.max(10, ctx.columns - 16))} onPress={() => actions.copyFile(f.file)} />
-        </Box>
-      ))}
-    </Box>
-  )
+        {meta || turn.codeBlocks > 0 ? (
+          <Box flexDirection="row" columnGap={2}>
+            <Text {...mutedProps(ctx)}>      {meta || 'no tools'}</Text>
+            {turn.codeBlocks > 0 ? <Button key={`copy-turn-${turn.index}`} plain label="copy code" hover={{ underline: true }} onPress={() => actions.copyTurn(turn.index)} /> : ''}
+          </Box>
+        ) : ''}
+      </Box>,
+    )
+  }
+  body.push(sectionHeader('Files touched', files.length, ctx))
+  if (files.length === 0) body.push(<Text {...mutedProps(ctx)}>No edits yet.</Text>)
+  for (const f of files.slice(-fileRoom)) {
+    const share = Math.max(1, Math.round(((f.added + f.removed) / maxChange) * 6))
+    body.push(
+      <Box flexDirection="row">
+        <Text {...tint(ctx, t.success)}>{`+${f.added}`.padStart(5, ' ')}</Text>
+        <Text {...tint(ctx, t.danger)}>{`−${f.removed}`.padStart(5, ' ')} </Text>
+        <Text {...tint(ctx, t.accent)}>{'▮'.repeat(share)}</Text>
+        <Text {...mutedProps(ctx)}>{'▯'.repeat(6 - share)} </Text>
+        <Button key={`file-${f.file}`} plain label={shortPath(f.file, Math.max(10, ctx.columns - 22))} hover={{ underline: true }} onPress={() => actions.copyFile(f.file)} />
+      </Box>,
+    )
+  }
+  body.push(<Text> </Text>)
+  body.push(<Text {...mutedProps(ctx)}>press a row to copy · /lumen search · /lumen export</Text>)
+  return paneFrame(ctx, body)
 }

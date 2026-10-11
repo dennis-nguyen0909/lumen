@@ -5,7 +5,7 @@ import { bodyLines, clip } from './text'
 
 export type GraphicPalette = { series: string[]; muted: string; text: string; background: string }
 export type GraphicSurface = 'terminal' | 'desktop' | 'vscode' | 'mobile'
-export type GraphicAxis = { x: string; y: string }
+export type GraphicAxis = { x: string; y: string; lo?: string; hi?: string; title?: string }
 type RasterGraphic = Extract<GraphicResult, { kind: 'raster' }> & { axis?: GraphicAxis }
 
 type SeriesKind = 'bar' | 'line'
@@ -261,7 +261,8 @@ const rasterXY = (model: Model, columns: number, palette: GraphicPalette): Raste
   const yOf = (v: number): number => Math.max(0, Math.min(height - 1, Math.round(((scale.hi - v) / (scale.hi - scale.lo)) * (height - 1))))
   const base = yOf(Math.max(scale.lo, Math.min(scale.hi, 0)))
   const muted = hexNumber(palette.muted)
-  for (let x = 0; x < width; x++) px.set(x, base, muted)
+  if (scale.lo < 0) for (let x = 0; x < width; x++) px.set(x, base, muted)
+  const snap = (y: number): number => Math.max(0, Math.min(height - 1, Math.round(y / 2) * 2))
   const centers: number[] = []
   for (let i = 0; i < n; i++) centers.push(scale.hasBar ? i * group + Math.floor(group / 2) : n === 1 ? Math.floor(width / 2) : Math.round((i * (width - 1)) / (n - 1)))
   const gap = group >= 3 ? 1 : 0
@@ -274,7 +275,7 @@ const rasterXY = (model: Model, columns: number, palette: GraphicPalette): Raste
       const j = bars.indexOf(s)
       s.values.forEach((v, i) => {
         if (!Number.isFinite(v)) return
-        const y = yOf(v)
+        const y = v >= 0 ? snap(yOf(v)) : yOf(v)
         const from = Math.min(y, base)
         const to = Math.max(y, base)
         for (let x = 0; x < bw; x++) for (let yy = from; yy <= to; yy++) px.set(i * group + offset + j * bw + x, yy, color)
@@ -298,7 +299,7 @@ const rasterXY = (model: Model, columns: number, palette: GraphicPalette): Raste
   })
   const { rows: outRows, cells } = px.encode()
   const yLabel = `${model.yTitle ? `${model.yTitle} ` : ''}${fmt(scale.lo)}..${fmt(scale.hi)}`
-  const xLabel = axisRow(model.xLabels, centers.map(c => Math.max(0, scale.hasBar ? c - Math.floor(group / 2) : c)), width)
+  const xLabel = axisRow(model.xLabels, centers.map((c, i) => Math.max(0, c - Math.floor(Array.from(model.xLabels[i] ?? '').length / 2))), width)
   return {
     kind: 'raster',
     columns: width,
@@ -307,7 +308,7 @@ const rasterXY = (model: Model, columns: number, palette: GraphicPalette): Raste
     legend: legendOf(model, palette),
     title: model.title,
     alt: modelAlt(model),
-    axis: { x: xLabel, y: yLabel },
+    axis: { x: xLabel, y: yLabel, lo: fmt(scale.lo), hi: fmt(scale.hi), title: model.yTitle },
   }
 }
 

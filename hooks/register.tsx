@@ -8,7 +8,7 @@ import { drawDiagram, drawGraphic } from './diagram'
 import { DEMO, HELP, HINT } from './help'
 import { parse } from './parse'
 import { copyReplyButton, renderBlocks } from './render'
-import { band, dangerRow, httpCard, outline, stackCard, testCard, turnFooter } from './render/devcards'
+import { band, dangerRow, httpCard, outline, paneFrame, sectionHeader, stackCard, testCard, turnFooter } from './render/devcards'
 import type { OutlineFile, OutlineTurn } from './render/devcards'
 import { renderLinear } from './render/linear'
 import { searchPane } from './render/searchPane'
@@ -136,7 +136,8 @@ const drawMarkdown = (text: string, ctx: RenderCtx, withCopy: boolean): RenderEl
   const { Box } = ctx.el
   if (ctx.isLinear) return asElement(renderLinear(blocks, ctx), ctx)
   const body = renderBlocks(blocks, ctx)
-  if (!withCopy || blocks.length < 2) return asElement(body, ctx)
+  const worthCopy = withCopy && blocks.length >= 2 && text.length >= 400 && blocks.some(b => b.type === 'code' || b.type === 'table')
+  if (!worthCopy) return asElement(body, ctx)
   return (
     <Box flexDirection="column">
       {body}
@@ -220,7 +221,7 @@ export const register: Register = async (on, options) => {
 
   on('session.start', async ($, e, next) => {
     await loadTheme($, String(options.theme ?? ''))
-    await $.command.register({ name: 'lumen', description: 'lumen: outline pane, band, theme, copy, save, explain, handoff, demo', argumentHint: '[outline|band|theme <name>|copy [code N]|save N path|explain|handoff|demo]' })
+    await $.command.register({ name: 'lumen', description: 'outline, search, setup, export, band, theme, copy, save, explain, handoff, demo', argumentHint: '[outline|search|setup|export|band|theme|copy|save|explain|handoff|demo]' })
     void refreshGit($)
     $.clock.every(15000, () => void refreshGit($))
     return next(e)
@@ -232,13 +233,13 @@ export const register: Register = async (on, options) => {
     if (sub === 'demo') return { text: DEMO }
     if (sub === 'outline') {
       await $.ui.open({ id: PANE, title: 'lumen · outline' })
-      return { text: 'lumen: outline pane opened.' }
+      return { text: 'outline pane opened.' }
     }
     if (sub === 'search') {
       const query = rest.join(' ')
       if (query) await update($, searchQuery, () => query)
       await $.ui.open({ id: SEARCH, title: 'lumen · search', focus: true })
-      return { text: query ? `lumen: searching for “${query}”.` : 'lumen: search pane opened.' }
+      return { text: query ? `Searching for “${query}”.` : 'Search pane opened.' }
     }
     if (sub === 'setup') {
       const info = detectTerminal(await termEnv($))
@@ -249,7 +250,7 @@ export const register: Register = async (on, options) => {
       const stamp = now.toISOString().slice(0, 16).replace(/[:T]/g, '-')
       const name = rest[0] ?? `lumen-session-${stamp}.html`
       const target = name.startsWith('/') ? name : `${await $.session.cwd()}/${name}`
-      if (await $.fs.exists(target)) return { text: `lumen: ${name} exists; refusing to overwrite.` }
+      if (await $.fs.exists(target)) return { text: `${name} exists; refusing to overwrite.` }
       const t = theme.tokens
       const html = exportHtml(await $.session.messages(), {
         title: `Claude Code session · ${await $.session.cwd()}`,
@@ -257,11 +258,11 @@ export const register: Register = async (on, options) => {
         theme: { background: t.background, text: t.text, muted: t.muted, accent: t.accent, heading: t.heading, border: t.border, inlineCode: t.inlineCode, link: t.link, success: t.success, danger: t.danger, warning: t.warning, info: t.info },
       })
       await $.fs.write(target, html)
-      return { text: `lumen: exported this session to ${name} (${Math.round(html.length / 1024)} KB).` }
+      return { text: `exported this session to ${name} (${Math.round(html.length / 1024)} KB).` }
     }
     if (sub === 'band') {
       const hidden = await update($, bandHidden, v => !v)
-      return { text: `lumen: band ${hidden ? 'hidden' : 'shown'}.` }
+      return { text: `band ${hidden ? 'hidden' : 'shown'}.` }
     }
     if (sub === 'theme') {
       const name = rest[0] ?? ''
@@ -270,37 +271,37 @@ export const register: Register = async (on, options) => {
       if (result.deny) return { text: `Could not switch theme: ${result.deny}` }
       await loadTheme($, name)
       $.ui.invalidate('ui.render')
-      return { text: `lumen: theme set to ${name}.` }
+      return { text: `theme set to ${name}.` }
     }
     if (sub === 'copy') {
       if (rest[0] === 'code') {
         const code = await nthLastCode($, Math.max(1, Number(rest[1] ?? 1) || 1))
-        if (code === null) return { text: 'lumen: no code block found.' }
+        if (code === null) return { text: 'no code block found.' }
         const result = await $.ui.copy({ text: code })
-        return { text: result.isCopied ? 'lumen: copied the code block.' : `lumen: copy failed (${result.reason})` }
+        return { text: result.isCopied ? 'Copied the code block.' : `Copy failed (${result.reason})` }
       }
       const reply = (await lastReplies($)).at(-1)
-      if (!reply) return { text: 'lumen: no reply yet.' }
+      if (!reply) return { text: 'no reply yet.' }
       const result = await $.ui.copy({ text: reply.text })
-      return { text: result.isCopied ? 'lumen: copied the last reply.' : `lumen: copy failed (${result.reason})` }
+      return { text: result.isCopied ? 'Copied the last reply.' : `Copy failed (${result.reason})` }
     }
     if (sub === 'save') {
       const n = Number(rest[0])
       const path = rest[1]
       if (!Number.isInteger(n) || n < 1 || !path) return { text: 'Usage: /lumen save <N> <path>' }
       const code = await nthLastCode($, n)
-      if (code === null) return { text: `lumen: no code block #${n}.` }
+      if (code === null) return { text: `no code block #${n}.` }
       const target = path.startsWith('/') || path.startsWith('~') ? path : `${await $.session.cwd()}/${path}`
-      if (await $.fs.exists(target)) return { text: `lumen: ${path} exists; refusing to overwrite.` }
+      if (await $.fs.exists(target)) return { text: `${path} exists; refusing to overwrite.` }
       await $.fs.write(target, code.endsWith('\n') ? code : `${code}\n`)
-      return { text: `lumen: saved code block #${n} to ${path}.` }
+      return { text: `saved code block #${n} to ${path}.` }
     }
     if (sub === 'explain' || sub === 'handoff') {
       const prompt = sub === 'explain'
         ? 'Find the most recent error or failing command in this session. In under 150 words explain its likely root cause and the single next step to fix it. Use markdown.'
         : 'Write a handoff note for another engineer taking over this session: goal, what was done, files changed, open problems, next steps. Under 250 words, markdown, no preamble.'
       const answer = await $.model.fork({ prompt })
-      if (!answer.isAnswered) return { text: `lumen: could not ${sub} (${answer.reason}).` }
+      if (!answer.isAnswered) return { text: `could not ${sub} (${answer.reason}).` }
       if (sub === 'handoff') await $.ui.copy({ text: answer.text })
       return { text: sub === 'handoff' ? `${answer.text}\n\n_(copied to clipboard)_` : answer.text }
     }
@@ -491,12 +492,12 @@ export const register: Register = async (on, options) => {
     const hits = query.trim() ? searchTranscript(messages, query, { limit: 40 }) : []
     const ctx = await ctxFor($, e, e.props.bodyColumns)
     const room = Math.max(8, (e.viewport?.rows ?? 30) - 4)
-    return asElement(searchPane({ query, hits, bookmarks: marks }, ctx, {
+    return asElement(paneFrame(ctx, [sectionHeader('Search', query.trim() ? hits.length : null, ctx), searchPane({ query, hits, bookmarks: marks }, ctx, {
       onQuery: q => void update($, searchQuery, () => q),
       onCopy: hit => void copy($, messages[hit.messageIndex]?.text ?? hit.snippet, e.surface),
       onBookmark: hit => void $.clock.now().then(now => update($, bookmarks, list => toggleBookmark(list, hit, now))),
       onRemoveBookmark: id => void update($, bookmarks, list => removeBookmark(list, id)),
-    }, room), ctx)
+    }, room)]), ctx)
   })
 
   on('lumen.markdown', async ($, e, next) => {
