@@ -1,5 +1,16 @@
 {
   "name": "lumen",
-  "owner": { "name": "Duy Nguyen" },
-  "plugins": [{ "name": "lumen", "source": "./", "version": "0.1.0", "category": "appearance" }]
+  "owner": {
+    "name": "Duy Nguyen"
+  },
+  "plugins": [
+    {
+      "name": "lumen",
+      "source": "./",
+      "version": "0.1.0",
+      "category": "appearance",
+      "description": "Themed markdown, diagrams and charts, usage band, outline pane and dev cards for Claude Code."
+    }
+  ],
+  "description": "lumen: richer Claude Code rendering and a developer cockpit."
 }

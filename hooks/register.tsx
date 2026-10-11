@@ -1,71 +1,390 @@
 import { atom, read, update } from 'claude-code'
-import type { Register } from 'claude-code'
+import type { EngineInterface, Register, RenderElement, RenderNode, RenderSurface } from 'claude-code'
 
-import { compactTokens, levelOf, limitLabel, meter, rasterCells, sparkline } from './dev/usage'
+import type { Block, RenderCtx } from './contracts'
+import { compactTokens, contextAlerts, dangerOf, errorHeadline, formatDuration, limitLabel, meter, parseBranchStatus, parseHttpResponse, parseStackTrace, parseTestOutput, resetCountdown, stripAnsi, summarizeTurn } from './dev'
+import type { BranchStatus, TestSummary } from './dev'
+import { drawDiagram } from './diagram'
+import { DEMO, HELP, HINT } from './help'
+import { parse } from './parse'
+import { copyReplyButton, renderBlocks } from './render'
+import { band, dangerRow, httpCard, outline, stackCard, testCard, turnFooter } from './render/devcards'
+import type { OutlineFile, OutlineTurn } from './render/devcards'
+import { PRESET_NAMES, resolveTheme } from './theme'
+import type { ResolvedTheme } from './theme'
 
-const PANE = 'lumen-spike'
+const PANE = 'lumen-outline'
+
 const bandHidden = atom({ plugin: 'lumen', key: 'bandHidden' } as const, false)
+const expanded = atom({ plugin: 'lumen', key: 'expanded' } as const, [] as string[])
+const git = atom({ plugin: 'lumen', key: 'git' } as const, null as BranchStatus | null)
+const files = atom({ plugin: 'lumen', key: 'files' } as const, [] as OutlineFile[])
+const turnNotes = atom({ plugin: 'lumen', key: 'turnNotes' } as const, [] as { durationMs: number; summary: string }[])
 
-const COLOR = { ok: 0xa6e3a1, warn: 0xf9e2af, danger: 0xf38ba8 } as const
-const HEX = { ok: '#a6e3a1', warn: '#f9e2af', danger: '#f38ba8' } as const
+type TurnAcc = { edits: Map<string, { added: number; removed: number }>; commands: { command: string; isError: boolean }[]; tests: TestSummary | null; costAtStart: number | null }
 
-export const register: Register = (on, options) => {
+const lineCount = (text: unknown): number => (typeof text === 'string' && text.length > 0 ? text.split('\n').length : 0)
+
+const editStats = (tool: string, input: Record<string, unknown>): { added: number; removed: number } | null => {
+  if (tool === 'Edit') return { added: lineCount(input.new_string), removed: lineCount(input.old_string) }
+  if (tool === 'Write') return { added: lineCount(input.content), removed: 0 }
+  if (tool === 'MultiEdit' && Array.isArray(input.edits)) {
+    let added = 0
+    let removed = 0
+    for (const one of input.edits as Record<string, unknown>[]) {
+      added += lineCount(one.new_string)
+      removed += lineCount(one.old_string)
+    }
+    return { added, removed }
+  }
+  return null
+}
+
+const outputText = (output: unknown): string => {
+  if (typeof output === 'string') return output
+  if (output && typeof output === 'object') {
+    const o = output as Record<string, unknown>
+    const parts = [o.stdout, o.stderr, o.output, o.text].filter((v): v is string => typeof v === 'string')
+    if (parts.length > 0) return parts.join('\n')
+  }
+  return ''
+}
+
+const codeBlocksOf = (blocks: readonly Block[]): string[] => {
+  const out: string[] = []
+  const walk = (list: readonly Block[]) => {
+    for (const b of list) {
+      if (b.type === 'code') out.push(b.value)
+      else if (b.type === 'quote' || b.type === 'alert' || b.type === 'details') walk(b.children)
+      else if (b.type === 'list') for (const item of b.items) walk(item.children)
+    }
+  }
+  walk(blocks)
+  return out
+}
+
+const asElement = (node: RenderNode, ctx: RenderCtx): RenderElement => {
+  if (typeof node !== 'string') return node
+  const { Text } = ctx.el
+  return <Text>{node}</Text>
+}
+
+const columnsOf = (viewport?: { columns?: number }) => Math.max(20, (viewport?.columns ?? 100) - 4)
+
+let theme: ResolvedTheme = resolveTheme({ name: '', env: {} })
+let lastPercent = 0
+let turnStart = 0
+let acc: TurnAcc = { edits: new Map(), commands: [], tests: null, costAtStart: null }
+
+
+async function loadTheme($: EngineInterface, name: string) {
+  const env = {
+    NO_COLOR: await $.env.get('NO_COLOR'),
+    FORCE_COLOR: await $.env.get('FORCE_COLOR'),
+    COLORTERM: await $.env.get('COLORTERM'),
+    TERM: await $.env.get('TERM'),
+    TERM_PROGRAM: await $.env.get('TERM_PROGRAM'),
+  }
+  theme = resolveTheme({ name, env })
+}
+
+const copy = async ($: EngineInterface, text: string, surface?: RenderSurface) => {
+  const result = await $.ui.copy({ text, surface })
+  $.ui.toast(result.isCopied ? 'lumen: copied' : `lumen: copy failed (${result.reason})`)
+}
+
+const ctxFor = async ($: EngineInterface, e: { surface: RenderSurface; component: string; requestId: string; viewport?: { columns?: number } }, columns = columnsOf(e.viewport)): Promise<RenderCtx> => {
+  const open = new Set(await read($, expanded))
+  return {
+    el: $.ui.resolve(e as Parameters<EngineInterface['ui']['resolve']>[0]),
+    theme,
+    columns,
+    surface: e.surface,
+    messageId: e.requestId,
+    isStreaming: false,
+    folded: open,
+    onToggleFold: key => void update($, expanded, list => (list.includes(key) ? list.filter(k => k !== key) : [...list, key].slice(-500))),
+    onCopy: text => void copy($, text, e.surface),
+    drawDiagram,
+  }
+}
+
+const drawMarkdown = (text: string, ctx: RenderCtx, withCopy: boolean): RenderElement | null => {
+  const blocks = parse(text)
+  if (blocks.length === 0) return null
+  const { Box } = ctx.el
+  const body = renderBlocks(blocks, ctx)
+  if (!withCopy || blocks.length < 2) return asElement(body, ctx)
+  return (
+    <Box flexDirection="column">
+      {body}
+      {copyReplyButton(ctx, text)}
+    </Box>
+  )
+}
+
+const refreshGit = async ($: EngineInterface) => {
+  const cwd = await $.session.cwd()
+  const ran = await $.process.run(['git', '-C', cwd, 'status', '--porcelain=v2', '--branch'], { timeoutMs: 3000 }).catch(() => null)
+  const status = ran && ran.exitCode === 0 ? parseBranchStatus(ran.stdout) : null
+  await update($, git, () => status)
+}
+
+const lastReplies = async ($: EngineInterface) => (await $.session.messages()).filter(m => m.role === 'assistant' && m.text.trim() !== '')
+
+const nthLastCode = async ($: EngineInterface, n: number): Promise<string | null> => {
+  const all: string[] = []
+  for (const m of await lastReplies($)) all.push(...codeBlocksOf(parse(m.text)))
+  return all[all.length - n] ?? null
+}
+
+const turnsOf = async ($: EngineInterface): Promise<{ turns: OutlineTurn[]; codeByTurn: Map<number, string[]> }> => {
+  const turns: OutlineTurn[] = []
+  const codeByTurn = new Map<number, string[]>()
+  for (const m of await $.session.messages()) {
+    if (m.role === 'user' && m.text.trim() !== '' && !(m.toolResults && m.toolResults.length > 0)) {
+      turns.push({ index: turns.length + 1, prompt: m.text, codeBlocks: 0, tools: 0 })
+      continue
+    }
+    const turn = turns[turns.length - 1]
+    if (!turn || m.role !== 'assistant') continue
+    turn.tools += m.toolUses.length
+    const code = codeBlocksOf(parse(m.text))
+    turn.codeBlocks += code.length
+    codeByTurn.set(turn.index, [...(codeByTurn.get(turn.index) ?? []), ...code])
+  }
+  return { turns, codeByTurn }
+}
+
+
+export const register: Register = async (on, options) => {
+  on('engine.create', async (_$, e, next) => ({ ...(await next(e)), lumen: { markdown: async () => undefined } }))
+
+  if (options.enabled === false) return
+
+  lastPercent = 0
+  turnStart = 0
+
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'lumen', description: 'lumen: spike pane, band toggle', argumentHint: '[spike|band]' })
+    await loadTheme($, String(options.theme ?? ''))
+    await $.command.register({ name: 'lumen', description: 'lumen: outline pane, band, theme, copy, save, explain, handoff, demo', argumentHint: '[outline|band|theme <name>|copy [code N]|save N path|explain|handoff|demo]' })
+    void refreshGit($)
+    $.clock.every(15000, () => void refreshGit($))
     return next(e)
   })
 
   on('command.run', { command: 'lumen' }, async ($, e) => {
-    const arg = String(e.args ?? '').trim()
-    if (arg === 'band') {
-      await update($, bandHidden, v => !v)
-      return { text: 'lumen: band toggled.' }
+    const [sub = '', ...rest] = e.args.trim().split(/\s+/).filter(Boolean)
+    if (sub === '' || sub === 'help') return { text: HELP }
+    if (sub === 'demo') return { text: DEMO }
+    if (sub === 'outline') {
+      await $.ui.open({ id: PANE, title: 'lumen · outline' })
+      return { text: 'lumen: outline pane opened.' }
     }
-    await $.ui.open({ id: PANE, title: 'lumen spike' })
-    return { text: 'lumen: spike pane opened.' }
+    if (sub === 'band') {
+      const hidden = await update($, bandHidden, v => !v)
+      return { text: `lumen: band ${hidden ? 'hidden' : 'shown'}.` }
+    }
+    if (sub === 'theme') {
+      const name = rest[0] ?? ''
+      if (!PRESET_NAMES.includes(name)) return { text: `Themes: ${PRESET_NAMES.join(', ')}` }
+      const result = await $.config.set({ key: `${$.plugin.name}.theme`, value: name })
+      if (result.deny) return { text: `Could not switch theme: ${result.deny}` }
+      await loadTheme($, name)
+      $.ui.invalidate('ui.render')
+      return { text: `lumen: theme set to ${name}.` }
+    }
+    if (sub === 'copy') {
+      if (rest[0] === 'code') {
+        const code = await nthLastCode($, Math.max(1, Number(rest[1] ?? 1) || 1))
+        if (code === null) return { text: 'lumen: no code block found.' }
+        const result = await $.ui.copy({ text: code })
+        return { text: result.isCopied ? 'lumen: copied the code block.' : `lumen: copy failed (${result.reason})` }
+      }
+      const reply = (await lastReplies($)).at(-1)
+      if (!reply) return { text: 'lumen: no reply yet.' }
+      const result = await $.ui.copy({ text: reply.text })
+      return { text: result.isCopied ? 'lumen: copied the last reply.' : `lumen: copy failed (${result.reason})` }
+    }
+    if (sub === 'save') {
+      const n = Number(rest[0])
+      const path = rest[1]
+      if (!Number.isInteger(n) || n < 1 || !path) return { text: 'Usage: /lumen save <N> <path>' }
+      const code = await nthLastCode($, n)
+      if (code === null) return { text: `lumen: no code block #${n}.` }
+      const target = path.startsWith('/') || path.startsWith('~') ? path : `${await $.session.cwd()}/${path}`
+      if (await $.fs.exists(target)) return { text: `lumen: ${path} exists; refusing to overwrite.` }
+      await $.fs.write(target, code.endsWith('\n') ? code : `${code}\n`)
+      return { text: `lumen: saved code block #${n} to ${path}.` }
+    }
+    if (sub === 'explain' || sub === 'handoff') {
+      const prompt = sub === 'explain'
+        ? 'Find the most recent error or failing command in this session. In under 150 words explain its likely root cause and the single next step to fix it. Use markdown.'
+        : 'Write a handoff note for another engineer taking over this session: goal, what was done, files changed, open problems, next steps. Under 250 words, markdown, no preamble.'
+      const answer = await $.model.fork({ prompt })
+      if (!answer.isAnswered) return { text: `lumen: could not ${sub} (${answer.reason}).` }
+      if (sub === 'handoff') await $.ui.copy({ text: answer.text })
+      return { text: sub === 'handoff' ? `${answer.text}\n\n_(copied to clipboard)_` : answer.text }
+    }
+    return { text: HELP }
+  })
+
+  on('prompt.submit', async ($, e, next) => {
+    if (e.origin.kind === 'composer' || e.origin.kind === 'bridge') {
+      turnStart = await $.clock.now()
+      acc = { edits: new Map(), commands: [], tests: null, costAtStart: (await $.session.usage()).cost?.usd ?? null }
+    }
+    if (!options.diagramHints || (e.origin.kind !== 'composer' && e.origin.kind !== 'bridge')) return next(e)
+    return next({ ...e, context: [...(e.context ?? []), HINT] })
+  })
+
+  on('tool.call', async ($, e, next) => {
+    const input = e as unknown as Record<string, unknown>
+    const tool = String(e.tool)
+    const ran = await next(e)
+    if (ran.deny !== undefined) return ran
+    const stats = editStats(tool, input)
+    if (stats && typeof input.file_path === 'string' && !ran.isError) {
+      const prev = acc.edits.get(input.file_path) ?? { added: 0, removed: 0 }
+      acc.edits.set(input.file_path, { added: prev.added + stats.added, removed: prev.removed + stats.removed })
+      const file = input.file_path
+      await update($, files, list => {
+        const old = list.find(f => f.file === file)
+        const rest = list.filter(f => f.file !== file)
+        return [...rest, { file, added: (old?.added ?? 0) + stats.added, removed: (old?.removed ?? 0) + stats.removed }].slice(-200)
+      })
+    }
+    if (tool === 'Bash' && typeof input.command === 'string') {
+      acc.commands.push({ command: input.command, isError: ran.isError === true })
+      const tests = parseTestOutput(outputText(ran.result ?? ran.text))
+      if (tests) acc.tests = tests
+    }
+    return ran
+  })
+
+  on('turn.complete', async ($, e, next) => {
+    if (e.agentId !== undefined) return next(e)
+    const cost = (await $.session.usage()).cost?.usd
+    const summary = summarizeTurn({
+      edits: [...acc.edits].map(([file, s]) => ({ file, ...s })),
+      commands: acc.commands,
+      tests: acc.tests,
+      costUsd: cost !== undefined && acc.costAtStart !== null ? cost - acc.costAtStart : undefined,
+      durationMs: 0,
+    })
+    await update($, turnNotes, list => [...list, { durationMs: e.durationMs, summary }].slice(-100))
+    if (e.durationMs >= 60000 && turnStart > 0) $.ui.toast(`lumen: turn finished in ${formatDuration(e.durationMs)}`)
+    if (acc.edits.size > 0 || acc.commands.length > 0) void refreshGit($)
+    return next(e)
+  })
+
+  on('session.measure', async ($, e, next) => {
+    const percent = e.context.percent
+    if (percent !== undefined && e.changed.includes('context')) {
+      for (const level of contextAlerts(lastPercent, percent)) {
+        $.ui.toast(level === '70' ? 'lumen: context 70% full' : `lumen: context ${level}% full — consider /compact`)
+      }
+      lastPercent = percent
+    }
+    return next(e)
+  })
+
+  on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
+    try {
+      const ctx = await ctxFor($, e)
+      return drawMarkdown(e.props.text, ctx, true) ?? next(e)
+    } catch {
+      return next(e)
+    }
+  })
+
+  on('ui.render', { component: 'CommandOutput', props: { command: 'lumen' } }, async ($, e, next) => {
+    if (e.props.isErrored) return next(e)
+    try {
+      return drawMarkdown(e.props.text, await ctxFor($, e), false) ?? next(e)
+    } catch {
+      return next(e)
+    }
+  })
+
+  on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
+    if (e.props.tool !== 'Bash' || e.props.isRunning === false) return next(e)
+    const command = (e.props.input as { command?: unknown } | null)?.command
+    const dangers = typeof command === 'string' ? dangerOf(command) : []
+    if (dangers.length === 0) return next(e)
+    const own = await next(e)
+    const ctx = await ctxFor($, e)
+    const { Box } = ctx.el
+    return (
+      <Box flexDirection="column">
+        {dangerRow(dangers, ctx)}
+        {own}
+      </Box>
+    )
+  })
+
+  on('ui.render', { component: 'ToolResult' }, async ($, e, next) => {
+    if (e.props.tool !== 'Bash') return next(e)
+    const text = stripAnsi(outputText(e.props.output))
+    if (text === '') return next(e)
+    const tests = parseTestOutput(text)
+    const frames = tests ? null : parseStackTrace(text)
+    const http = tests || frames ? null : parseHttpResponse(text)
+    if (!tests && !frames && !http) return next(e)
+    const own = await next(e)
+    const ctx = await ctxFor($, e)
+    const { Box } = ctx.el
+    const card = tests ? testCard(tests, ctx) : frames ? stackCard(errorHeadline(text), frames, ctx) : httpCard(http!, ctx)
+    return (
+      <Box flexDirection="column">
+        {card}
+        {own}
+      </Box>
+    )
+  })
+
+  on('ui.render', { component: 'TurnDuration' }, async ($, e, next) => {
+    const notes = await read($, turnNotes)
+    const note = [...notes].reverse().find(n => n.durationMs === e.props.durationMs)
+    const ctx = await ctxFor($, e)
+    return asElement(turnFooter(e.props.word, formatDuration(e.props.durationMs), note?.summary ?? '', ctx), ctx)
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (!options.band || e.props.hasSurvey || (await read($, bandHidden))) return next(e)
     const usage = await $.session.usage()
-    const { Box, Text } = $.ui.resolve(e)
-    const percent = usage.context.percent ?? null
-    const level = levelOf(percent ?? 0)
-    return (
-      <Box flexDirection="row" columnGap={2}>
-        <Text color={HEX[level]}>
-          ctx {meter(percent ?? 0, 10)} {percent === null ? '—' : `${Math.round(percent)}%`}
-          {usage.context.tokens ? ` ${compactTokens(usage.context.tokens)}/${compactTokens(usage.context.window)}` : ''}
-        </Text>
-        {usage.cost ? <Text dimColor>${usage.cost.usd.toFixed(2)}</Text> : null}
-        {usage.rateLimits.map(l => (
-          <Text color={HEX[levelOf(l.percentUsed)]}>{limitLabel(l.kind)} {Math.round(l.percentUsed)}%</Text>
-        ))}
-      </Box>
-    )
+    const now = await $.clock.now()
+    const status = await read($, git)
+    const touched = await read($, files)
+    const ctx = await ctxFor($, e, e.props.bodyColumns)
+    return asElement(band(
+      {
+        contextPercent: usage.context.percent ?? null,
+        contextTokens: usage.context.tokens ? `${compactTokens(usage.context.tokens)}/${compactTokens(usage.context.window)}` : null,
+        costUsd: usage.cost?.usd ?? null,
+        limits: usage.rateLimits.map(l => ({ label: limitLabel(l.kind), percent: l.percentUsed, resetsIn: l.resetsAt ? resetCountdown(l.resetsAt, now) : null })),
+        git: status,
+        edits: touched.reduce((a, f) => ({ files: a.files + 1, added: a.added + f.added, removed: a.removed + f.removed }), { files: 0, added: 0, removed: 0 }),
+      },
+      ctx,
+      meter,
+    ), ctx)
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const values = [3, 5, 2, 8, 6, 9, 4, 7, 10, 6, 3, 8, 12, 9, 5]
-    const surface = e.surface
-    if (e.surface === 'terminal') {
-      const { Box, Text, Raster } = $.ui.resolve(e)
-      return (
-        <Box flexDirection="column">
-          <Text bold>lumen spike</Text>
-          <Text>surface: {surface} · columns: {String(e.props.bodyColumns)}</Text>
-          <Text>sparkline: {sparkline(values)}</Text>
-          <Raster key="bars" columns={values.length} rows={4} cells={rasterCells(values, 4, COLOR.ok)} />
-        </Box>
-      )
-    }
-    const { Box, Text } = $.ui.resolve(e)
-    return (
-      <Box flexDirection="column">
-        <Text bold>lumen spike</Text>
-        <Text>surface: {surface} · columns: {String(e.props.bodyColumns)}</Text>
-        <Text>sparkline: {sparkline(values)}</Text>
-      </Box>
-    )
+    const { turns, codeByTurn } = await turnsOf($)
+    const touched = await read($, files)
+    const ctx = await ctxFor($, e, e.props.bodyColumns)
+    const room = Math.max(8, (e.viewport?.rows ?? 30) - 4)
+    return asElement(outline(turns, touched, ctx, {
+      copyTurn: index => void copy($, (codeByTurn.get(index) ?? []).join('\n\n'), e.surface),
+      copyFile: file => void copy($, file, e.surface),
+    }, room), ctx)
+  })
+
+  on('lumen.markdown', async ($, e, next) => {
+    const ctx = await ctxFor($, { surface: e.surface as RenderSurface, component: 'AssistantMessage', requestId: 'lumen-markdown', viewport: { columns: e.columns + 4 } })
+    const tree = drawMarkdown(e.text, ctx, false)
+    return tree ? { value: tree } : next(e)
   })
 }

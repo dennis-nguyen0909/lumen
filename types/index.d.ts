@@ -4,6 +4,12 @@ export type Lumen = {
   markdown: (input: LumenMarkdownInput) => Promise<unknown>
 }
 
+export type LumenBranchStatus = { branch: string; upstream?: string; ahead: number; behind: number; staged: number; unstaged: number; untracked: number }
+
+export type LumenFile = { file: string; added: number; removed: number }
+
+export type LumenTurnNote = { durationMs: number; summary: string }
+
 declare module 'claude-code' {
   interface EngineInterface {
     lumen: Lumen
@@ -11,7 +17,10 @@ declare module 'claude-code' {
   interface PluginState {
     lumen: {
       bandHidden: boolean
-      outlineOpen: boolean
+      expanded: string[]
+      git: LumenBranchStatus | null
+      files: LumenFile[]
+      turnNotes: LumenTurnNote[]
     }
   }
 }
