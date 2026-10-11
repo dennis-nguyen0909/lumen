@@ -253,7 +253,8 @@ export const substitutions = (text: string): string[] => {
       quote = quote === '"' ? '' : '"'
       continue
     }
-    if (c === '$' && text[i + 1] === '(') {
+    const isProcess = quote === '' && (c === '<' || c === '>') && text[i + 1] === '('
+    if ((c === '$' && text[i + 1] === '(') || isProcess) {
       let depth = 1
       let j = i + 2
       while (j < n && depth > 0) {
