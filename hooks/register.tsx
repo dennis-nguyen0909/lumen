@@ -1,7 +1,8 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderElement, RenderNode, RenderSurface } from 'claude-code'
 
-import type { Block, RenderCtx } from './contracts'
+import type { Block, RenderCtx, RenderStyle } from './contracts'
+import { DEFAULT_STYLE } from './contracts'
 import { compactTokens, contextAlerts, dangerOf, detectTerminal, errorHeadline, exportHtml, formatDuration, limitLabel, meter, parseBranchStatus, parseHttpResponse, parseStackTrace, parseTestOutput, quietSummary, removeBookmark, resetCountdown, searchTranscript, setupReport, stripAnsi, summarizeTurn, toggleBookmark } from './dev'
 import type { Bookmark, BranchStatus, TermEnv, TestSummary } from './dev'
 import { drawDiagram, drawGraphic } from './diagram'
@@ -86,6 +87,17 @@ let acc: TurnAcc = { edits: new Map(), commands: [], tests: null, costAtStart: n
 let isLinear = false
 let graphicsOn = true
 let places = { cwd: '', home: '' }
+let renderStyle: RenderStyle = DEFAULT_STYLE
+const expandedCalls = new Set<string>()
+
+const markExpanded = (id: string) => {
+  expandedCalls.delete(id)
+  expandedCalls.add(id)
+  if (expandedCalls.size > 500) expandedCalls.delete(expandedCalls.values().next().value!)
+}
+
+const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
+  typeof value === 'string' && (allowed as readonly string[]).includes(value) ? (value as T) : fallback
 let themeEnv: Parameters<typeof resolveTheme>[0]['env'] = {}
 const callInputs = new Map<string, unknown>()
 
@@ -135,6 +147,7 @@ const ctxFor = async ($: EngineInterface, e: { surface: RenderSurface; component
         }
       : undefined,
     isLinear,
+    style: renderStyle,
   }
 }
 
@@ -223,6 +236,16 @@ export const register: Register = async (on, options) => {
   if (options.enabled === false) return
   isLinear = options.linear === true
   graphicsOn = options.graphics !== 'text'
+  renderStyle = {
+    headingStyle: pick(options.headingStyle, ['banner', 'bold', 'underline', 'uppercase'] as const, 'banner'),
+    tableStyle: pick(options.tableStyle, ['box', 'rules', 'grid', 'minimal'] as const, 'box'),
+    taskStyle: pick(options.taskStyle, ['checks', 'ticks', 'box', 'progress'] as const, 'checks'),
+    highlightNumbers: options.highlightNumbers !== false,
+    highlightPaths: options.highlightPaths !== false,
+    copyButtons: options.copyButtons !== false,
+    mermaid: options.mermaid !== false,
+    mermaidAscii: options.mermaidAscii === true,
+  }
 
   lastPercent = 0
   turnStart = 0
@@ -385,11 +408,11 @@ export const register: Register = async (on, options) => {
     } catch {
       return next(e)
     }
-  })
+  }).catch(($, e, next) => next(e))
 
-  on('ui.render', { component: 'CommandOutput', props: { command: 'lumen' } }, async ($, e, next) => {
-    if (e.props.isErrored) return next(e)
-    if (e.props.args.trim() === 'theme' && !isLinear) {
+  on('ui.render', { component: 'CommandOutput' }, async ($, e, next) => {
+    if (e.props.isErrored || isLinear && e.props.command !== 'lumen' || e.props.text.includes('\u001b')) return next(e)
+    if (e.props.command === 'lumen' && e.props.args.trim() === 'theme' && !isLinear) {
       const ctx = await ctxFor($, e)
       return asElement(themeGallery(PRESET_NAMES.map(name => ({ name, theme: resolveTheme({ name, env: themeEnv }) })), theme.name, ctx), ctx)
     }
@@ -398,13 +421,14 @@ export const register: Register = async (on, options) => {
     } catch {
       return next(e)
     }
-  })
+  }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
+    if (e.props.isExpanded) for (const call of e.props.calls) if (call.tool_use_id) markExpanded(call.tool_use_id)
     if (options.toolRows === false || isLinear || e.props.isExpanded || e.props.calls.length === 0) return next(e)
     const ctx = await ctxFor($, e)
     return asElement(toolGroupRow(e.props.calls, e.props.isActive, ctx, places), ctx)
-  })
+  }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
     const style = String(options.promptStyle ?? 'bubble') as PromptStyle
@@ -413,7 +437,7 @@ export const register: Register = async (on, options) => {
     if (style === 'off' || isLinear || e.props.isExpanded || !own || e.props.text.trim() === '') return next(e)
     const ctx = await ctxFor($, e)
     return asElement(promptBubble(e.props.text, style, ctx), ctx)
-  })
+  }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     const tool = e.props.tool
@@ -427,7 +451,7 @@ export const register: Register = async (on, options) => {
     }
     const command = tool === 'Bash' ? (e.props.input as { command?: unknown } | null)?.command : undefined
     const dangers = typeof command === 'string' ? dangerOf(command) : []
-    const compact = options.toolRows !== false && !isLinear
+    const compact = options.toolRows !== false && !isLinear && !expandedCalls.has(e.props.tool_use_id)
     if (dangers.length === 0 && !compact) return next(e)
     const ctx = await ctxFor($, e)
     const own = compact ? toolCallRow(e.props, ctx, places) : await next(e)
@@ -439,7 +463,7 @@ export const register: Register = async (on, options) => {
         {own}
       </Box>
     )
-  })
+  }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'ToolResult' }, async ($, e, next) => {
     const tool = e.props.tool
@@ -473,14 +497,14 @@ export const register: Register = async (on, options) => {
         {own}
       </Box>
     )
-  })
+  }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'TurnDuration' }, async ($, e, next) => {
     const notes = await read($, turnNotes)
     const note = [...notes].reverse().find(n => n.durationMs === e.props.durationMs)
     const ctx = await ctxFor($, e)
     return asElement(turnFooter(e.props.word, formatDuration(e.props.durationMs), note?.summary ?? '', ctx), ctx)
-  })
+  }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (!options.band || e.props.hasSurvey || (await read($, bandHidden))) return next(e)
@@ -501,7 +525,7 @@ export const register: Register = async (on, options) => {
       ctx,
       meter,
     ), ctx)
-  })
+  }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { turns, codeByTurn } = await turnsOf($)
@@ -512,7 +536,7 @@ export const register: Register = async (on, options) => {
       copyTurn: index => void copy($, (codeByTurn.get(index) ?? []).join('\n\n'), e.surface),
       copyFile: file => void copy($, file, e.surface),
     }, room), ctx)
-  })
+  }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'Pane', requestId: SEARCH }, async ($, e) => {
     const query = await read($, searchQuery)
@@ -527,7 +551,7 @@ export const register: Register = async (on, options) => {
       onBookmark: hit => void $.clock.now().then(now => update($, bookmarks, list => toggleBookmark(list, hit, now))),
       onRemoveBookmark: id => void update($, bookmarks, list => removeBookmark(list, id)),
     }, room)]), ctx)
-  })
+  }).catch(($, e, next) => next(e))
 
   on('lumen.markdown', async ($, e, next) => {
     const ctx = await ctxFor($, { surface: e.surface as RenderSurface, component: 'AssistantMessage', requestId: 'lumen-markdown', viewport: { columns: e.columns + 4 } })

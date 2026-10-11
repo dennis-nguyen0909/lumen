@@ -176,3 +176,26 @@ test('unclassified messages are not drawn as your prompt', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: /engine row/ })).toBeDefined()
   await ui.unmount()
 })
+
+test('other slash commands render as markdown', async $ => {
+  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'CommandOutput', props: { command: 'cost', args: '', text: '| a | b |\n| - | - |\n| 1 | 2 |', isErrored: false } })
+  expect((await ui.drawn()).type).not.toBe('engine')
+  await ui.unmount()
+})
+
+test('command output with ANSI escapes keeps the engine row', async ($, on) => {
+  engineRow(on)
+  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'CommandOutput', props: { command: 'context', args: '', text: '\u001b[31mred\u001b[0m grid', isErrored: false } })
+  expect(await ui.find({ type: 'Text', text: /engine row/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('ctrl+o expanded group gives its calls back to the engine', async ($, on) => {
+  engineRow(on)
+  const call = { tool_use_id: 'x1', tool: 'Read', input: { file_path: '/a' }, isRunning: false, isErrored: false, isInterrupted: false }
+  const group = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'ToolGroup', props: { calls: [call], isActive: false, isExpanded: true } })
+  await group.unmount()
+  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'ToolUse', props: { ...call, tool_use_id: 'x1' } })
+  expect(await ui.find({ type: 'Text', text: /engine row/ })).toBeDefined()
+  await ui.unmount()
+})

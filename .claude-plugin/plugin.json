@@ -95,13 +95,103 @@
     "promptStyle": {
       "type": "string",
       "title": "Your prompt style",
-      "description": "bubble: a rounded box in the accent color. bar: an accent bar. off: Claude Code's own row.",
+      "description": "bubble: a rounded box. bar: an accent bar. chevron: a bold \u203a. off: Claude Code's own row.",
       "default": "bubble",
       "options": [
         "bubble",
         "bar",
+        "chevron",
         "off"
       ]
+    },
+    "headingStyle": {
+      "type": "string",
+      "title": "Heading style",
+      "description": "banner: a box around H1, a heavy rule under H2. bold, underline, or uppercase H1.",
+      "default": "banner",
+      "options": [
+        "banner",
+        "bold",
+        "underline",
+        "uppercase"
+      ]
+    },
+    "tableStyle": {
+      "type": "string",
+      "title": "Table style",
+      "description": "box: every cell boxed, double line under the header. rules, grid or minimal.",
+      "default": "box",
+      "options": [
+        "box",
+        "rules",
+        "grid",
+        "minimal"
+      ]
+    },
+    "taskStyle": {
+      "type": "string",
+      "title": "Task list style",
+      "description": "checks ([ ] [\u2713]), ticks (\u25cb \u2713), box (\u25a1 \u2713), progress (ticks plus a done-count bar).",
+      "default": "checks",
+      "options": [
+        "checks",
+        "ticks",
+        "box",
+        "progress"
+      ]
+    },
+    "toolStyle": {
+      "type": "string",
+      "title": "Tool row style",
+      "description": "chat: dim rows on the right. tree-dim / tree-bold: tucked under the sentence. classic: bold, full brightness.",
+      "default": "chat",
+      "options": [
+        "chat",
+        "tree-dim",
+        "tree-bold",
+        "classic"
+      ]
+    },
+    "clock": {
+      "type": "string",
+      "title": "Clock",
+      "description": "Show when you sent each prompt and when each turn finished.",
+      "default": "off",
+      "options": [
+        "off",
+        "24h",
+        "12h"
+      ]
+    },
+    "highlightNumbers": {
+      "type": "boolean",
+      "title": "Highlight numbers",
+      "description": "Numbers, versions, durations, sizes and percentages in the number color.",
+      "default": true
+    },
+    "highlightPaths": {
+      "type": "boolean",
+      "title": "Highlight paths",
+      "description": "File paths in the path color.",
+      "default": true
+    },
+    "copyButtons": {
+      "type": "boolean",
+      "title": "Copy buttons",
+      "description": "Copy buttons on code, tables, lists, quotes, diagrams and replies.",
+      "default": true
+    },
+    "mermaid": {
+      "type": "boolean",
+      "title": "Draw mermaid",
+      "description": "Draw ```mermaid blocks as diagrams. Off shows the source.",
+      "default": true
+    },
+    "mermaidAscii": {
+      "type": "boolean",
+      "title": "ASCII diagrams",
+      "description": "Use + - | instead of box-drawing characters in diagrams.",
+      "default": false
     }
   }
 }
