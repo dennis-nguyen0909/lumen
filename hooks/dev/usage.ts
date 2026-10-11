@@ -10,7 +10,7 @@ export const BLOCKS = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█']
 
 export const meter = (percent: number, width: number): string => {
   const filled = Math.round((Math.max(0, Math.min(100, percent)) / 100) * width)
-  return '█'.repeat(filled) + '░'.repeat(width - filled)
+  return '━'.repeat(filled) + '─'.repeat(width - filled)
 }
 
 export const levelOf = (percent: number): 'ok' | 'warn' | 'danger' =>

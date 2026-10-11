@@ -45,7 +45,7 @@ test('band shows the context meter', async ($, on) => {
   on('clock.now', () => ({ value: 0 }))
   on('session.usage', () => ({ value: { startedAt: 0, context: { tokens: 150000, window: 200000, percent: 75 }, rateLimits: [{ kind: 'five_hour', percentUsed: 40 }], cost: { usd: 1.25 } } }))
   const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'AbovePrompt', props: { hasSurvey: false, isWorking: false, maxRows: 3, bodyColumns: 100, scroll: { top: 0 }, view: {} } as never })
-  expect(await ui.find({ type: 'Text', text: /ctx/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /context/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /75%/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /\$1\.25/ })).toBeDefined()
   await ui.unmount()
@@ -127,5 +127,37 @@ test('charts fall back to text art when graphics is text', { options: { graphics
   const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'AssistantMessage', props: { text: DEMO, isFirstOfReply: true }, viewport: { columns: 120, rows: 40 } })
   expect(await ui.find({ type: 'Raster' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /Time spent/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('collapsed tool group draws one summary row', async ($, on) => {
+  engineRow(on)
+  const call = (tool: string, isErrored = false) => ({ tool, input: {}, isRunning: false, isErrored, isInterrupted: false })
+  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'ToolGroup', props: { calls: [call('mcp__claude-in-chrome__computer'), call('mcp__claude-in-chrome__computer'), call('mcp__claude-in-chrome__computer', true), call('mcp__claude-in-chrome__javascript_tool')], isActive: false, isExpanded: false } })
+  expect(await ui.find({ type: 'Text', text: /Used 3 claude-in-chrome computers, used 1 claude-in-chrome javascript tool/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /1 failed/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /engine row/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('expanded tool group keeps the engine rows', async ($, on) => {
+  engineRow(on)
+  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'ToolGroup', props: { calls: [{ tool: 'Read', input: { file_path: '/a' }, isRunning: false, isErrored: false, isInterrupted: false }], isActive: false, isExpanded: true } })
+  expect(await ui.find({ type: 'Text', text: /engine row/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('your prompt draws in a bubble', async ($, on) => {
+  engineRow(on)
+  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'UserMessage', props: { text: 'and when starting claude chrome', origin: { kind: 'composer' }, isExpanded: false } as never })
+  expect(await ui.find({ type: 'Text', text: /and when starting claude chrome/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /engine row/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('task notifications keep the engine row', async ($, on) => {
+  engineRow(on)
+  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'UserMessage', props: { text: 'done', origin: { kind: 'task-notification' }, isExpanded: false, task: { id: 'x', status: 'completed', durationMs: 1 } } as never })
+  expect(await ui.find({ type: 'Text', text: /engine row/ })).toBeDefined()
   await ui.unmount()
 })

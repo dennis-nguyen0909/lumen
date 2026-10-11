@@ -85,6 +85,23 @@
       "title": "Screen-reader mode",
       "description": "Linear plain text: no boxes, borders or colors; tables and lists read out row by row.",
       "default": false
+    },
+    "toolRows": {
+      "type": "boolean",
+      "title": "Compact tool rows",
+      "description": "Draw each tool call and each collapsed group as one quiet line with a status dot (Used 3 claude-in-chrome computers \u00b7 1 failed \u25cf).",
+      "default": true
+    },
+    "promptStyle": {
+      "type": "string",
+      "title": "Your prompt style",
+      "description": "bubble: a rounded box in the accent color. bar: an accent bar. off: Claude Code's own row.",
+      "default": "bubble",
+      "options": [
+        "bubble",
+        "bar",
+        "off"
+      ]
     }
   }
 }

@@ -82,8 +82,9 @@ describe('color', () => {
 
   test('downsample', () => {
     expect(downsample('#1E1E2E', 'truecolor')).toBe('#1e1e2e')
-    expect(downsample('#ff0000', '256')).toBe('#ff0000')
-    expect(downsample('#fa8072', '256')).toMatch(/^#[0-9a-f]{6}$/)
+    expect(downsample('#ff0000', '256')).toBe('ansi256(196)')
+    expect(downsample('#fa8072', '256')).toMatch(/^ansi256\(\d{1,3}\)$/)
+    expect(parseColor('ansi256(196)')).toEqual([255, 0, 0])
     expect(downsample('#ff0000', '16')).toMatch(/^red/)
     expect(downsample('#000000', '16')).toBe('black')
     expect(downsample('#ffffff', '16')).toBe('whiteBright')
@@ -126,7 +127,7 @@ describe('resolveTheme', () => {
     expect(t16.tokens.text).toMatch(/^[a-z]+(Bright)?$/i)
     expect(t16.tokens.series.every(c => /^[a-z]+(Bright)?$/i.test(c))).toBe(true)
     const t256 = resolveTheme({ env: { TERM: 'xterm-256color' } })
-    expect(t256.tokens.text).toMatch(/^#[0-9a-f]{6}$/)
+    expect(t256.tokens.text).toMatch(/^ansi256\(\d{1,3}\)$/)
   })
 
   test('overrides apply before downsampling', () => {

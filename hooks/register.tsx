@@ -8,12 +8,14 @@ import { drawDiagram, drawGraphic } from './diagram'
 import { DEMO, HELP, HINT } from './help'
 import { parse } from './parse'
 import { copyReplyButton, renderBlocks } from './render'
-import { band, dangerRow, httpCard, outline, paneFrame, sectionHeader, stackCard, testCard, turnFooter } from './render/devcards'
+import { band, dangerRow, httpCard, outline, paneFrame, sectionHeader, stackCard, testCard, themeGallery, turnFooter } from './render/devcards'
 import type { OutlineFile, OutlineTurn } from './render/devcards'
 import { renderLinear } from './render/linear'
 import { searchPane } from './render/searchPane'
 import { editDiffCard, quietRow, writeCard } from './render/toolrows'
-import { PRESET_NAMES, resolveTheme } from './theme'
+import { promptBubble, toolCallRow, toolGroupRow } from './render/toolgroup'
+import type { PromptStyle } from './render/toolgroup'
+import { PRESETS, PRESET_NAMES, resolveTheme } from './theme'
 import type { ResolvedTheme } from './theme'
 
 const PANE = 'lumen-outline'
@@ -83,6 +85,8 @@ let turnStart = 0
 let acc: TurnAcc = { edits: new Map(), commands: [], tests: null, costAtStart: null }
 let isLinear = false
 let graphicsOn = true
+let places = { cwd: '', home: '' }
+let themeEnv: Parameters<typeof resolveTheme>[0]['env'] = {}
 const callInputs = new Map<string, unknown>()
 
 const rememberInput = (id: string, input: unknown) => {
@@ -102,6 +106,7 @@ async function loadTheme($: EngineInterface, name: string) {
     TERM: await $.env.get('TERM'),
     TERM_PROGRAM: await $.env.get('TERM_PROGRAM'),
   }
+  themeEnv = env
   theme = resolveTheme({ name, env })
 }
 
@@ -124,7 +129,10 @@ const ctxFor = async ($: EngineInterface, e: { surface: RenderSurface; component
     onCopy: text => void copy($, text, e.surface),
     drawDiagram,
     drawGraphic: graphicsOn && !isLinear
-      ? (lang, source, cols) => drawGraphic(lang, source, cols, e.surface, { series: [...theme.tokens.series], muted: theme.tokens.muted, text: theme.tokens.text, background: theme.tokens.background })
+      ? (lang, source, cols) => {
+          const raw = (PRESETS[theme.name] ?? theme).tokens
+          return drawGraphic(lang, source, cols, e.surface, { series: [...raw.series], muted: raw.muted, text: raw.text, background: raw.background })
+        }
       : undefined,
     isLinear,
   }
@@ -221,6 +229,7 @@ export const register: Register = async (on, options) => {
 
   on('session.start', async ($, e, next) => {
     await loadTheme($, String(options.theme ?? ''))
+    places = { cwd: await $.session.cwd(), home: (await $.env.get('HOME')) ?? '' }
     await $.command.register({ name: 'lumen', description: 'outline, search, setup, export, band, theme, copy, save, explain, handoff, demo', argumentHint: '[outline|search|setup|export|band|theme|copy|save|explain|handoff|demo]' })
     void refreshGit($)
     $.clock.every(15000, () => void refreshGit($))
@@ -380,11 +389,30 @@ export const register: Register = async (on, options) => {
 
   on('ui.render', { component: 'CommandOutput', props: { command: 'lumen' } }, async ($, e, next) => {
     if (e.props.isErrored) return next(e)
+    if (e.props.args.trim() === 'theme' && !isLinear) {
+      const ctx = await ctxFor($, e)
+      return asElement(themeGallery(PRESET_NAMES.map(name => ({ name, theme: resolveTheme({ name, env: themeEnv }) })), theme.name, ctx), ctx)
+    }
     try {
       return drawMarkdown(e.props.text, await ctxFor($, e), false) ?? next(e)
     } catch {
       return next(e)
     }
+  })
+
+  on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
+    if (options.toolRows === false || isLinear || e.props.isExpanded || e.props.calls.length === 0) return next(e)
+    const ctx = await ctxFor($, e)
+    return asElement(toolGroupRow(e.props.calls, e.props.isActive, ctx, places), ctx)
+  })
+
+  on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
+    const style = String(options.promptStyle ?? 'bubble') as PromptStyle
+    const kind = e.props.origin.kind
+    const own = kind === 'composer' || kind === 'bridge' || (kind === 'unclassified' && !e.props.from && !e.props.task)
+    if (style === 'off' || isLinear || e.props.isExpanded || !own || e.props.text.trim() === '') return next(e)
+    const ctx = await ctxFor($, e)
+    return asElement(promptBubble(e.props.text, style, ctx), ctx)
   })
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
@@ -397,12 +425,13 @@ export const register: Register = async (on, options) => {
         : writeCard(input.file_path, String(input.content ?? ''), ctx)
       return asElement(card, ctx)
     }
-    if (tool !== 'Bash' || e.props.isRunning === false) return next(e)
-    const command = (e.props.input as { command?: unknown } | null)?.command
+    const command = tool === 'Bash' ? (e.props.input as { command?: unknown } | null)?.command : undefined
     const dangers = typeof command === 'string' ? dangerOf(command) : []
-    if (dangers.length === 0) return next(e)
-    const own = await next(e)
+    const compact = options.toolRows !== false && !isLinear
+    if (dangers.length === 0 && !compact) return next(e)
     const ctx = await ctxFor($, e)
+    const own = compact ? toolCallRow(e.props, ctx, places) : await next(e)
+    if (dangers.length === 0) return asElement(own, ctx)
     const { Box } = ctx.el
     return (
       <Box flexDirection="column">

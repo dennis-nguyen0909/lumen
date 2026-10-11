@@ -49,6 +49,8 @@ const hex2 = (n: number): string => clamp(n).toString(16).padStart(2, '0')
 export const toHex = (rgb: RgbTriple): string => `#${hex2(rgb[0])}${hex2(rgb[1])}${hex2(rgb[2])}`
 
 export const parseColor = (input: string): RgbTriple | null => {
+  const ansi = /^ansi256\((\d{1,3})\)$/.exec(input.trim())
+  if (ansi) return xtermRgb(Number(ansi[1]))
   const s = input.trim()
   const hex = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.exec(s)
   if (hex) {
@@ -99,6 +101,17 @@ const nearestStep = (v: number): number => {
   return best
 }
 
+const xtermRgb = (index: number): RgbTriple | null => {
+  if (index < 0 || index > 255) return null
+  if (index < 16) return (ANSI16_RGB[index] as RgbTriple | undefined) ?? null
+  if (index >= 232) {
+    const v = 8 + (index - 232) * 10
+    return [v, v, v]
+  }
+  const n = index - 16
+  return [CUBE_STEPS[Math.floor(n / 36)] as number, CUBE_STEPS[Math.floor(n / 6) % 6] as number, CUBE_STEPS[n % 6] as number]
+}
+
 export const nearestXterm256 = (rgb: RgbTriple): { index: number; rgb: RgbTriple } => {
   const ri = nearestStep(rgb[0])
   const gi = nearestStep(rgb[1])
@@ -130,7 +143,7 @@ export const downsample = (color: string, depth: ColorDepth): string => {
   const rgb = parseColor(color)
   if (!rgb) return color
   if (depth === 'truecolor') return toHex(rgb)
-  if (depth === '256') return toHex(nearestXterm256(rgb).rgb)
+  if (depth === '256') return `ansi256(${nearestXterm256(rgb).index})`
   return nearestAnsi16(rgb)
 }
 

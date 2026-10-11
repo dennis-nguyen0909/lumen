@@ -124,23 +124,26 @@ const levelColor = (ctx: RenderCtx, percent: number): string => {
 export const band = (data: BandData, ctx: RenderCtx, meter: (p: number, w: number) => string): RenderNode => {
   const { Box, Text } = ctx.el
   const t = ctx.theme.tokens
-  const narrow = ctx.columns < 90
+  const narrow = ctx.columns < 110
+  const sep = <Text {...mutedProps(ctx)}>│</Text>
   const parts: RenderNode[] = []
   const p = data.contextPercent
   parts.push(
     <Text>
-      <Text {...mutedProps(ctx)}>ctx </Text>
-      {p === null ? <Text {...mutedProps(ctx)}>waiting for first reply</Text> : <Text {...tint(ctx, levelColor(ctx, p))}>{meter(p, narrow ? 6 : 10)} {Math.round(p)}%</Text>}
-      {!narrow && data.contextTokens ? <Text {...mutedProps(ctx)}> {data.contextTokens}</Text> : ''}
+      <Text {...mutedProps(ctx)}>context </Text>
+      {p === null
+        ? <Text {...mutedProps(ctx)}>waiting for first reply</Text>
+        : <Text><Text {...tint(ctx, levelColor(ctx, p))}>{meter(p, narrow ? 8 : 12)} {Math.round(p)}%</Text>{data.contextTokens ? <Text {...mutedProps(ctx)}> of {data.contextTokens.split('/')[1]}</Text> : ''}</Text>}
     </Text>,
   )
-  if (data.costUsd !== null) parts.push(<Text {...tint(ctx, t.number)}>${data.costUsd.toFixed(2)}</Text>)
+  if (data.costUsd !== null) parts.push(<Text><Text {...mutedProps(ctx)}>cost </Text><Text {...tint(ctx, t.number)}>${data.costUsd.toFixed(2)}</Text></Text>)
   for (const l of data.limits) {
+    const label = l.label === '5h' ? '5-hour limit' : l.label === '7d' ? 'weekly limit' : l.label
     parts.push(
       <Text>
-        <Text {...mutedProps(ctx)}>{l.label} </Text>
+        <Text {...mutedProps(ctx)}>{narrow ? l.label : label} </Text>
         <Text {...tint(ctx, levelColor(ctx, l.percent))}>{Math.round(l.percent)}%</Text>
-        {!narrow && l.resetsIn ? <Text {...mutedProps(ctx)}> ↻{l.resetsIn}</Text> : ''}
+        {l.resetsIn ? <Text {...mutedProps(ctx)}>{narrow ? ` ↻${l.resetsIn}` : ` resets in ${l.resetsIn}`}</Text> : ''}
       </Text>,
     )
   }
@@ -149,8 +152,8 @@ export const band = (data: BandData, ctx: RenderCtx, meter: (p: number, w: numbe
     const dirty = g.staged + g.unstaged + g.untracked
     parts.push(
       <Text>
-        <Text {...tint(ctx, t.accent)}> {g.branch}</Text>
-        {dirty > 0 ? <Text {...tint(ctx, t.warning)}> ●{dirty}</Text> : <Text {...tint(ctx, t.success)}> ✓</Text>}
+        <Text {...tint(ctx, t.accent)}>⎇ {g.branch}</Text>
+        {dirty > 0 ? <Text {...tint(ctx, t.warning)}> {dirty} changed</Text> : <Text {...tint(ctx, t.success)}> clean</Text>}
         {g.ahead > 0 ? <Text {...tint(ctx, t.info)}> ↑{g.ahead}</Text> : ''}
         {g.behind > 0 ? <Text {...tint(ctx, t.warning)}> ↓{g.behind}</Text> : ''}
       </Text>,
@@ -159,15 +162,20 @@ export const band = (data: BandData, ctx: RenderCtx, meter: (p: number, w: numbe
   if (data.edits.files > 0) {
     parts.push(
       <Text>
-        <Text {...mutedProps(ctx)}>edited {data.edits.files} </Text>
+        <Text {...mutedProps(ctx)}>edited {data.edits.files} file{data.edits.files === 1 ? '' : 's'} </Text>
         <Text {...tint(ctx, t.success)}>+{data.edits.added}</Text>
         <Text {...tint(ctx, t.danger)}> −{data.edits.removed}</Text>
       </Text>,
     )
   }
+  const joined: RenderNode[] = []
+  parts.forEach((part, i) => {
+    if (i > 0) joined.push(sep)
+    joined.push(part)
+  })
   return (
-    <Box flexDirection="row" flexWrap="wrap" columnGap={2}>
-      {parts}
+    <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
+      {joined}
     </Box>
   )
 }
@@ -179,7 +187,7 @@ export const paneFrame = (ctx: RenderCtx, children: RenderNode[]): RenderNode =>
   const { Box } = ctx.el
   const bg = ctx.theme.isMono ? {} : { backgroundColor: ctx.theme.tokens.background }
   return (
-    <Box flexDirection="column" flexGrow={1} paddingX={1} {...bg}>
+    <Box flexDirection="column" flexGrow={1} width="100%" height="100%" paddingX={1} {...bg}>
       {children}
     </Box>
   )
@@ -252,4 +260,27 @@ export const outline = (
   body.push(<Text> </Text>)
   body.push(<Text {...mutedProps(ctx)}>press a row to copy · /lumen search · /lumen export</Text>)
   return paneFrame(ctx, body)
+}
+
+export const themeGallery = (themes: readonly { name: string; theme: import('../contracts').Theme }[], current: string, ctx: RenderCtx): RenderNode => {
+  const { Box, Text } = ctx.el
+  const width = Math.max(...themes.map(x => x.name.length)) + 2
+  return (
+    <Box flexDirection="column">
+      <Text bold>{themes.length} themes · current: {current}</Text>
+      {themes.map(({ name, theme }) => {
+        const k = theme.tokens
+        const swatches = [k.accent, k.heading, k.link, k.success, k.warning, k.danger, ...k.series.slice(0, 6)]
+        const mark = name === current ? '✓ ' : '  '
+        return (
+          <Box flexDirection="row">
+            <Text bold={name === current} {...(theme.isMono ? {} : { color: k.heading })}>{(mark + name).padEnd(width + 2, ' ')}</Text>
+            {theme.isMono ? <Text dimColor>bold and dim only</Text> : <Text>{swatches.map(c => <Text color={c}>■ </Text>)}</Text>}
+            <Text {...mutedProps(ctx)}>{theme.isMono ? '' : theme.isDark ? ' dark' : ' light'}{name === 'okabe-ito' || name === 'high-contrast' ? ' · colorblind-safe' : ''}</Text>
+          </Box>
+        )
+      })}
+      <Text {...mutedProps(ctx)}>switch with /lumen theme {'<name>'}</Text>
+    </Box>
+  )
 }
