@@ -1,13 +1,16 @@
 import type { RenderNode } from 'claude-code'
-import type { Block, Inline, RenderCtx } from '../contracts'
-import { flattenInline, inlineMarkdown, inlinePlain, segNodes } from './inline'
+import { styleOf, type Block, type Inline, type RenderCtx } from '../contracts'
+import { flattenInline, inlinePlain, segNodes } from './inline'
+import { tableMarkdown } from './md'
 import { segsLongestWord, segsPlain, segsWidth, wrapSegs, type Seg } from './seg'
 import { borderProps, mutedProps, tint } from './style'
-import { padSplit, repeat, spaces, widestChar } from './width'
+import { padSplit, repeat, spaces, strWidth, widestChar } from './width'
 
 type TableBlock = Extract<Block, { type: 'table' }>
 
-export const MIN_WORD_CAP = 12
+export const MIN_WORD_CAP = 40
+export const FALLBACK_WORD_CAP = 12
+export const ART_COLUMNS = 100
 export const NODE_BUDGET = 12000
 export const CHAR_BUDGET = 80000
 export const BUTTONS_WIDTH = 24
@@ -35,7 +38,7 @@ const prepare = (node: TableBlock, ctx: RenderCtx): Prepared => {
 
 type Measure = { naturals: number[]; mins: number[] }
 
-const measure = (p: Prepared): Measure => {
+const measure = (p: Prepared, cap: number): Measure => {
   const naturals: number[] = []
   const mins: number[] = []
   for (let c = 0; c < p.ncols; c++) {
@@ -49,7 +52,7 @@ const measure = (p: Prepared): Measure => {
       wide = Math.max(wide, widestChar(segsPlain(segs)))
     }
     naturals.push(nat)
-    mins.push(Math.min(nat, Math.max(Math.min(word, MIN_WORD_CAP), wide)))
+    mins.push(Math.min(nat, Math.max(Math.min(word, cap), wide)))
   }
   return { naturals, mins }
 }
@@ -76,22 +79,46 @@ export const fitWidths = (naturals: readonly number[], mins: readonly number[], 
   return w
 }
 
-const chrome = (n: number): number => 3 * n + 1
+type Rule = readonly [string, string, string, string]
+
+type Frame = {
+  l: string
+  m: string
+  r: string
+  pad: number
+  top: Rule | null
+  head: Rule | null
+  row: Rule | null
+  rowAlways: boolean
+  bottom: Rule | null
+}
+
+const FRAMES: Record<RenderStyleTable, Frame> = {
+  box: {
+    l: '│', m: '│', r: '│', pad: 1,
+    top: ['─', '╭', '┬', '╮'], head: ['═', '╞', '╪', '╡'], row: ['─', '├', '┼', '┤'], rowAlways: false, bottom: ['─', '╰', '┴', '╯'],
+  },
+  rules: {
+    l: '', m: '  ', r: '', pad: 0,
+    top: null, head: ['─', '', '──', ''], row: ['─', '', '──', ''], rowAlways: true, bottom: null,
+  },
+  grid: {
+    l: '', m: ' │ ', r: '', pad: 0,
+    top: null, head: ['━', '', '━┿━', ''], row: null, rowAlways: false, bottom: null,
+  },
+  minimal: {
+    l: '', m: '  ', r: '', pad: 0,
+    top: null, head: ['─', '', '──', ''], row: null, rowAlways: false, bottom: null,
+  },
+}
+
+type RenderStyleTable = 'box' | 'rules' | 'grid' | 'minimal'
+
+const chrome = (n: number, f: Frame): number => strWidth(f.l) + strWidth(f.r) + (n - 1) * strWidth(f.m) + 2 * f.pad * n
 
 export const tableNaturalWidth = (node: TableBlock, ctx: RenderCtx): number => {
   const p = prepare(node, ctx)
-  return sum(measure(p).naturals) + chrome(p.ncols)
-}
-
-const tableMarkdown = (node: TableBlock): string => {
-  const cell = (c: readonly Inline[]): string => inlineMarkdown(c).replace(/\|/g, '\\|').replace(/\n/g, ' ')
-  const n = Math.max(node.header.length, 1)
-  const sep = Array.from({ length: n }, (_, i) => {
-    const a = node.align[i] ?? null
-    return a === 'left' ? ':---' : a === 'right' ? '---:' : a === 'center' ? ':---:' : '---'
-  })
-  const line = (cells: readonly string[]): string => `| ${cells.join(' | ')} |`
-  return [line(node.header.map(cell)), line(sep), ...node.rows.map(r => line(r.map(cell)))].join('\n')
+  return sum(measure(p, MIN_WORD_CAP).naturals) + chrome(p.ncols, FRAMES[styleOf(ctx).tableStyle])
 }
 
 const tableTsv = (node: TableBlock): string => {
@@ -99,21 +126,75 @@ const tableTsv = (node: TableBlock): string => {
   return [node.header.map(cell).join('\t'), ...node.rows.map(r => r.map(cell).join('\t'))].join('\n')
 }
 
+const tableArt = (node: TableBlock): string => {
+  const f = FRAMES.box
+  const ncols = Math.max(node.header.length, node.align.length, ...node.rows.map(r => r.length), 1)
+  const plain = (cells: readonly (readonly Inline[])[]): Seg[][] =>
+    Array.from({ length: ncols }, (_, c) => {
+      const t = cells[c] ? inlinePlain(cells[c]!).replace(/\s*\n\s*/g, ' ') : ''
+      return t === '' ? [] : [{ t }]
+    })
+  const head = plain(node.header)
+  const rows = node.rows.map(plain)
+  const naturals: number[] = []
+  const mins: number[] = []
+  for (let c = 0; c < ncols; c++) {
+    let nat = 1
+    let word = 1
+    for (const segs of [head[c]!, ...rows.map(r => r[c]!)]) {
+      nat = Math.max(nat, segsWidth(segs))
+      word = Math.max(word, segsLongestWord(segs), widestChar(segsPlain(segs)))
+    }
+    naturals.push(nat)
+    mins.push(Math.min(nat, word))
+  }
+  const widths = fitWidths(naturals, mins, ART_COLUMNS - chrome(ncols, f)) ?? mins
+  const rule = (r: Rule): string => r[1] + widths.map(w => repeat(r[0], w + 2)).join(r[2]) + r[3]
+  const lines = (cells: readonly Seg[][]): string[] => {
+    const cols = cells.map((cell, c) => wrapSegs(cell, widths[c]!))
+    const height = Math.max(1, ...cols.map(l => l.length))
+    const out: string[] = []
+    for (let k = 0; k < height; k++) {
+      let line = f.l
+      for (let c = 0; c < ncols; c++) {
+        const text = segsPlain(cols[c]![k] ?? [])
+        const [l, r] = padSplit(widths[c]! - strWidth(text), node.align[c] ?? null)
+        line += ' ' + spaces(l) + text + spaces(r) + ' ' + (c === ncols - 1 ? f.r : f.m)
+      }
+      out.push(line)
+    }
+    return out
+  }
+  const multi = rows.some(r => r.some((cell, c) => segsWidth(cell) > widths[c]!))
+  const out: string[] = [rule(f.top!), ...lines(head), rule(f.head!)]
+  rows.forEach((row, i) => {
+    if (multi && i > 0) out.push(rule(f.row!))
+    out.push(...lines(row))
+  })
+  out.push(rule(f.bottom!))
+  return '```\n' + out.join('\n') + '\n```'
+}
+
 export const renderTable = (node: TableBlock, ctx: RenderCtx, path: string): RenderNode => {
   const { Box, Text, Button } = ctx.el
   const tk = ctx.theme.tokens
+  const f = FRAMES[styleOf(ctx).tableStyle]
   const p = prepare(node, ctx)
-  const { naturals, mins } = measure(p)
-  const avail = ctx.columns - chrome(p.ncols)
-  const widths = fitWidths(naturals, mins, avail)
+  const avail = ctx.columns - chrome(p.ncols, f)
+  const wide = measure(p, MIN_WORD_CAP)
+  const widths = fitWidths(wide.naturals, wide.mins, avail) ?? ((): number[] | null => {
+    const narrow = measure(p, FALLBACK_WORD_CAP)
+    return fitWidths(narrow.naturals, narrow.mins, avail)
+  })()
   const key = `${ctx.messageId}:table:${path}`
 
-  const copyRow = (
+  const copyRow = styleOf(ctx).copyButtons ? (
     <Box flexDirection="row" columnGap={2}>
       <Button key={`${key}:md`} dimColor label="⧉ md" onPress={() => ctx.onCopy(tableMarkdown(node))} />
       <Button key={`${key}:tsv`} dimColor label="⧉ tsv" onPress={() => ctx.onCopy(tableTsv(node))} />
+      <Button key={`${key}:art`} dimColor label="⧉ art" onPress={() => ctx.onCopy(tableArt(node))} />
     </Box>
-  )
+  ) : null
   const linkLines =
     p.links.length === 0 ? null : (
       <Box flexDirection="column">
@@ -162,9 +243,10 @@ export const renderTable = (node: TableBlock, ctx: RenderCtx, path: string): Ren
     }
   } else {
     const border = (s: string): RenderNode => <Text {...tint(ctx, tk.border)}>{s}</Text>
-    const rule = (l: string, m: string, r: string): RenderNode => border(l + widths.map(w => repeat('─', w + 2)).join(m) + r)
+    const rule = (r: Rule): RenderNode => border(r[1] + widths.map(w => repeat(r[0], w + 2 * f.pad)).join(r[2]) + r[3])
     const wrapped = (cells: readonly Seg[][]): Seg[][][] => cells.map((cell, c) => wrapSegs(cell, widths[c]!))
     const multi = p.rows.some(r => r.some((cell, c) => segsWidth(cell) > widths[c]!))
+    const padding = spaces(f.pad)
     const buildLines = (cells: readonly Seg[][]): RenderNode[] => {
       const cols = wrapped(cells)
       const height = Math.max(1, ...cols.map(l => l.length))
@@ -172,43 +254,49 @@ export const renderTable = (node: TableBlock, ctx: RenderCtx, path: string): Ren
       for (let k = 0; k < height; k++) {
         const kids: RenderNode[] = []
         const push = (s: string): void => {
+          if (s === '') return
           const last = kids[kids.length - 1]
           if (typeof last === 'string') kids[kids.length - 1] = last + s
           else kids.push(s)
         }
+        const edge = (s: string): void => {
+          if (s !== '') kids.push(border(s))
+        }
+        edge(f.l)
         for (let c = 0; c < p.ncols; c++) {
           const line = cols[c]![k] ?? []
           const [l, r] = padSplit(widths[c]! - segsWidth(line), node.align[c] ?? null)
-          kids.push(border('│'))
-          push(' ' + spaces(l))
+          push(padding + spaces(l))
           for (const n of segNodes(line, ctx)) {
             if (typeof n === 'string') push(n)
             else kids.push(n)
           }
-          push(spaces(r) + ' ')
+          push(spaces(r) + padding)
+          edge(c === p.ncols - 1 ? f.r : f.m)
         }
-        kids.push(border('│'))
         out.push(<Text wrap="truncate-end">{kids}</Text>)
       }
       return out
     }
-    const chunks: RenderNode[] = [rule('╭', '┬', '╮')]
+    const chunks: RenderNode[] = []
+    if (f.top) chunks.push(rule(f.top))
     const head = buildLines(p.header)
-    chunks.push(...head, rule('├', '┼', '┤'))
+    chunks.push(...head)
+    if (f.head) chunks.push(rule(f.head))
     nodes += head.length * (2 + 3 * p.ncols) + sum(p.header.map(c => c.length)) + 2
     for (let i = 0; i < p.rows.length; i++) {
       const row = p.rows[i]!
       const lines = buildLines(row)
-      const rowChars = sum(widths) + chrome(p.ncols)
+      const rowChars = sum(widths) + chrome(p.ncols, f)
       const rowCost = lines.length * (2 + 3 * p.ncols) + sum(row.map(c => c.length)) + (multi ? 1 : 0)
       if (nodes + rowCost > NODE_BUDGET || chars + rowChars * lines.length > CHAR_BUDGET) break
       nodes += rowCost
       chars += rowChars * lines.length
-      if (multi && i > 0) chunks.push(rule('├', '┼', '┤'))
+      if (f.row && i > 0 && (multi || f.rowAlways)) chunks.push(rule(f.row))
       chunks.push(...lines)
       shown++
     }
-    chunks.push(rule('╰', '┴', '╯'))
+    if (f.bottom) chunks.push(rule(f.bottom))
     rowsOut.push(...chunks)
   }
 
@@ -216,7 +304,7 @@ export const renderTable = (node: TableBlock, ctx: RenderCtx, path: string): Ren
   return (
     <Box flexDirection="column">
       <Box flexDirection="column">{rowsOut}</Box>
-      {hidden > 0 ? <Text {...mutedProps(ctx)}>… {hidden} more rows not drawn (copy md / tsv has all)</Text> : null}
+      {hidden > 0 ? <Text {...mutedProps(ctx)}>… {hidden} more rows not drawn{copyRow ? ' (copy md / tsv has all)' : ''}</Text> : null}
       {linkLines}
       {copyRow}
     </Box>

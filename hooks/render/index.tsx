@@ -2,6 +2,8 @@ import type { RenderNode } from 'claude-code'
 import type { Block, DiagramResult, RenderCtx } from '../contracts'
 import { renderBlock } from './dispatch'
 import { diagramWidth, isDiagramLang, renderDiagram, safeDraw } from './diagram'
+import { collectNotes } from './misc'
+import { tint, withColumns } from './style'
 import { tableNaturalWidth, renderTable, BUTTONS_WIDTH } from './table'
 
 export { renderBlock, renderChildren } from './dispatch'
@@ -9,6 +11,8 @@ export { renderInline, flattenInline, inlinePlain, inlineMarkdown, tokenizePlain
 export { isDiagramLang } from './diagram'
 export { strWidth, charWidth, padTo } from './width'
 export { fitWidths } from './table'
+export { blockMarkdown, blocksMarkdown, listMarkdown, tableMarkdown } from './md'
+export { collectNotes } from './misc'
 
 export const SIDE_GAP = 3
 
@@ -37,8 +41,38 @@ export const copyReplyButton = (ctx: RenderCtx, markdown: string): RenderNode =>
   return <Button key={`${ctx.messageId}:copy-reply`} dimColor label="⧉ copy reply" onPress={() => ctx.onCopy(markdown)} />
 }
 
-export const renderBlocks = (blocks: readonly Block[], ctx: RenderCtx): RenderNode => {
+export const GUTTER_WIDTH = 2
+
+export const replyGutter = (isFirstOfReply: boolean, ctx: RenderCtx): RenderNode => {
+  const { Box, Text } = ctx.el
+  return (
+    <Box width={GUTTER_WIDTH} flexShrink={0}>
+      {isFirstOfReply ? <Text bold {...tint(ctx, ctx.theme.tokens.accent)}>●</Text> : null}
+    </Box>
+  )
+}
+
+export const renderReply = (blocks: readonly Block[], ctx: RenderCtx, opts: { isFirstOfReply: boolean }): RenderNode => {
   const { Box } = ctx.el
+  return (
+    <Box flexDirection="row">
+      {replyGutter(opts.isFirstOfReply, ctx)}
+      <Box flexDirection="column" flexShrink={1}>
+        {renderBlocks(blocks, withColumns(ctx, GUTTER_WIDTH))}
+      </Box>
+    </Box>
+  )
+}
+
+export const copyReplyRule = (blocks: readonly Block[], text: string): string | null =>
+  blocks.length > 1 && text.trim() !== '' ? text : null
+
+export const isNarration = (blocks: readonly Block[]): boolean => blocks.length === 1 && blocks[0]!.type === 'paragraph'
+
+export const renderBlocks = (blocks: readonly Block[], base: RenderCtx): RenderNode => {
+  const { Box } = base.el
+  const notes = collectNotes(blocks)
+  const ctx: RenderCtx = notes ? { ...base, notes } as RenderCtx : base
   const out: RenderNode[] = []
   let i = 0
   while (i < blocks.length) {

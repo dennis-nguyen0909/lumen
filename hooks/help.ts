@@ -30,9 +30,9 @@ export const DEMO = `# lumen demo
 
 | Service | p95 | Errors | Status |
 | :--- | ---: | ---: | :---: |
-| api | 120ms | 0.2% | ✅ |
-| worker | 2.4s | 1.9% | ⚠️ |
-| web | 85ms | 0.0% | ✅ |
+| api | 120ms | 0.2% | ok |
+| worker | 2.4s | 1.9% | slow |
+| web | 85ms | 0.0% | ok |
 
 ## Code
 

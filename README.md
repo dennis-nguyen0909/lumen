@@ -11,7 +11,8 @@ A Claude Code mod: richer rendering of replies plus a developer cockpit.
 - **Diff cards** for Edit/Write with `+N −M`; **quiet tool output** (`toolOutput: quiet`) turns read-only calls into one line; errors always show.
 - **Search & bookmarks** (`/lumen search`), **HTML export** (`/lumen export`), **terminal check** (`/lumen setup`).
 - **Screen-reader mode** (`linear: true`): no boxes or colors; tables and lists read out row by row.
-- **Themes**: catppuccin, tokyo-night, dracula, nord, gruvbox, github, plus colorblind-safe `okabe-ito` and `high-contrast`; honors `NO_COLOR` and terminal color depth.
+- **Tool rows** like a chat: `Used 3 claude-in-chrome computers · 1 failed ●`, four `toolStyle`s; your prompts in a bubble/bar/chevron; optional `clock` stamps.
+- **Themes**: 18 palettes (catppuccin, tokyo-night, dracula, nord, gruvbox, github, rose-pine, everforest, one-dark, solarized…) or `random`, per-token `<token>Color` overrides, plus colorblind-safe `okabe-ito` and `high-contrast`; honors `NO_COLOR` and terminal color depth.
 
 ## Install
 

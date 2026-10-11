@@ -15,3 +15,14 @@
 
 ## Later
 - Image (kitty) PNG diagrams for flowcharts; LaTeX; RTL (UAX #9); bench gate on node counts in CI.
+
+## Parity with prismantis (2026-10-12, v0.2.0)
+Audit of ~200 prismantis cases (15 areas) → closed P1 + P2:
+- Tool rows: one-line calls + collapsed group summaries, toolStyle chat/tree-dim/tree-bold/classic, Grep/Skill/Read labels, root/home path shortening (Windows too), failed/interrupted suffixes, ctrl+o expanded → engine rows, expanded Bash box (120-line cap), quiet mode (describeShell labels, 3-line shell previews, last real failure line, refusals), result diff cards from structuredPatch (fold 20 → 400), MultiEdit.
+- Read-only classifier: gh read commands + strict gh api allowlist; loop/variable and awk/jq hardening.
+- Prompts: bubble / bar / chevron / off, RTL right alignment, clock (24h/12h) on prompts and turn footer, resume-safe.
+- Markdown: no emoji glyphs, safe OSC-8 links (https + localhost only), unframed code (fold 20), reply gutter ●, copy on lists/quotes/alerts, tableStyle box/rules/grid/minimal + ⧉ art, footnote superscripts, inline TeX → Unicode, headingStyle, taskStyle, highlight toggles.
+- Themes: 18 presets + random, 17 <token>Color overrides; charts label-fit, value labels, tallest bar, 80-line cap, mermaid/mermaidAscii, diagram cache.
+- Slash command output for all commands (ANSI → engine), render .catch fallbacks.
+Remaining (P3): LaTeX images (RaTeX), RTL text reordering (UAX #9), ⧉ html table copy, snapshot/bench gates.
+Gates: tsc · unit 327 · engine 25 · validate · vendor reproducible.

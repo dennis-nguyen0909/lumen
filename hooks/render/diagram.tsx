@@ -70,6 +70,7 @@ export const kindTitle = (node: CodeBlock): string => {
 
 const buttons = (ctx: RenderCtx, key: string, source: string, art: string): RenderNode => {
   const { Box, Button } = ctx.el
+  if (!styleOf(ctx).copyButtons) return ''
   return (
     <Box flexDirection="row" columnGap={1}>
       <Button key={`${key}:source`} dimColor label="⧉ source" onPress={() => ctx.onCopy(source)} />
@@ -88,7 +89,7 @@ const safeGraphic = (ctx: RenderCtx, lang: string, source: string): GraphicResul
 }
 
 const renderGraphic = (result: GraphicResult, node: CodeBlock, ctx: RenderCtx, path: string, key: string): RenderNode | null => {
-  const copy = (Button: Elements['Button']) => (
+  const copy = (Button: Elements['Button']) => !styleOf(ctx).copyButtons ? '' : (
     <Button key={`${key}:source`} dimColor label="⧉ source" onPress={() => ctx.onCopy(node.value)} />
   )
   if (result.kind === 'raster' && ctx.surface === 'terminal') {

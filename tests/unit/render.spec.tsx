@@ -29,7 +29,7 @@ const tableBlock = (header: string[], rows: string[][], align: ('left' | 'center
 })
 
 const tableLines = (tree: TNode): string[] =>
-  findAll(tree, n => n.type === 'Text' && textOf(n).length > 1 && /^[╭│├╰]/.test(textOf(n))).map(textOf)
+  findAll(tree, n => n.type === 'Text' && textOf(n).length > 1 && /^[╭│├╞╰]/.test(textOf(n))).map(textOf)
 
 const code = (value: string, lang: string | null = 'ts', isOpen = false): Block => ({ type: 'code', lang, meta: null, value, isOpen })
 
@@ -95,7 +95,7 @@ describe('inline', () => {
 })
 
 describe('heading', () => {
-  test('h1 banner, h2 rule sized to columns, h3 accent', () => {
+  test('h1 banner, h2 rule sized to the label, h3 accent', () => {
     const { tree } = render([
       { type: 'heading', depth: 1, children: [t('Title')] },
       { type: 'heading', depth: 2, children: [t('Sub')] },
@@ -103,7 +103,7 @@ describe('heading', () => {
     ], { columns: 40 })
     const boxes = ofType(tree, 'Box')
     expect(boxes.some(b => b.props.borderStyle === 'round' && textOf(b) === 'Title')).toBe(true)
-    expect(findAll(tree, n => textOf(n) === '━'.repeat(40)).length).toBeGreaterThan(0)
+    expect(findAll(tree, n => textOf(n) === '━'.repeat(3)).length).toBeGreaterThan(0)
     const small = ofType(tree, 'Text').find(x => textOf(x) === 'Small' && x.props.bold === true)!
     expect(small.props.color).toBe(fixtureTheme.tokens.accent)
   })
@@ -167,7 +167,7 @@ describe('table', () => {
     }
     const { tree, ctx } = render([block])
     const bs = buttons(tree)
-    expect(bs.map(buttonLabel)).toEqual(['⧉ md', '⧉ tsv'])
+    expect(bs.map(buttonLabel)).toEqual(['⧉ md', '⧉ tsv', '⧉ art'])
     press(bs[0]!)
     press(bs[1]!)
     expect(ctx.calls.copies[0]).toBe('| A | B |\n| :--- | ---: |\n| **x\\|y** | 2 |')
@@ -224,7 +224,7 @@ describe('code', () => {
     expect(textOf(tree)).toContain('ts')
     expect(textOf(tree)).toContain('5 lines')
     const b = buttons(tree)
-    expect(b.map(buttonLabel)).toEqual(['⧉ copy'])
+    expect(b.map(buttonLabel)).toEqual(['[ ⧉ copy ]'])
     press(b[0]!)
     expect(ctx.calls.copies).toEqual([lines(5)])
   })
@@ -236,8 +236,8 @@ describe('code', () => {
 
   test('folds over 30 lines and toggles', () => {
     const { tree, ctx } = render([code(lines(100))])
-    expect(String(ofType(tree, 'Code')[0]!.props.source).split('\n').length).toBe(15)
-    const more = buttons(tree).find(b => buttonLabel(b) === '+85 more lines')!
+    expect(String(ofType(tree, 'Code')[0]!.props.source).split('\n').length).toBe(20)
+    const more = buttons(tree).find(b => buttonLabel(b) === '+80 more lines')!
     press(more)
     expect(ctx.calls.toggles).toEqual(['m1:code:0'])
     const open = render([code(lines(100))], { folded: new Set(['m1:code:0']) })
@@ -303,7 +303,7 @@ describe('diagram', () => {
 
   test('streaming placeholder does not draw', () => {
     const { tree, ctx } = render([code('graph', 'mermaid', true)])
-    expect(textOf(tree)).toContain('drawing…')
+    expect(textOf(tree)).not.toContain('drawing…')
     expect(ctx.calls.diagrams.length).toBe(0)
   })
 })
@@ -328,10 +328,10 @@ describe('list', () => {
     const { tree } = render([
       { type: 'list', ordered: false, start: 1, items: [item('a', true), item('b', true), item('c', true), item('d', false), item('e', false)] },
     ])
-    expect(textOf(tree)).toContain('3/5 done ▰▰▰▰▰▰▱▱▱▱')
+    expect(textOf(tree)).not.toContain('done ▰')
     const marks = ofType(tree, 'Text').map(textOf)
-    expect(marks.filter(m => m === '✓').length).toBe(3)
-    expect(marks.filter(m => m === '○').length).toBe(2)
+    expect(marks.filter(m => m === '[✓]').length).toBe(3)
+    expect(marks.filter(m => m === '[ ]').length).toBe(2)
     const done = ofType(tree, 'Text').find(x => textOf(x) === 'a' && x.props.strikethrough === true)
     expect(done).toBeTruthy()
     expect(done!.props.dimColor).toBe(true)
@@ -354,7 +354,7 @@ describe('quote, alert, details', () => {
       expect(textOf(tree)).toContain('body')
     }
     const { tree } = render([{ type: 'alert', kind: 'warning', children: [text('b')] }])
-    expect(textOf(tree)).toContain('⚠ Warning')
+    expect(textOf(tree)).toContain('▲ Warning')
   })
 
   test('details collapsed by default, expands via folded set', () => {
@@ -380,7 +380,7 @@ describe('misc and layout', () => {
   test('footnotes and html', () => {
     const { tree } = render([{ type: 'html', value: '<br>' }, { type: 'footnotes', items: [{ label: '1', children: [text('note body')] }] }])
     expect(textOf(tree)).toContain('<br>')
-    expect(textOf(tree)).toContain('[^1]')
+    expect(textOf(tree)).toContain('¹')
     expect(textOf(tree)).toContain('note body')
   })
 

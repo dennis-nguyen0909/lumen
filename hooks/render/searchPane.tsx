@@ -62,7 +62,7 @@ export const searchPane = (state: SearchState, ctx: RenderCtx, actions: SearchAc
             <Text {...mutedProps(ctx)}>{KIND_LABEL[hit.kind]}</Text>
             <Box flexShrink={1} width={width}>{snippetRow(hit)}</Box>
             <Button key={`search-copy-${hit.messageIndex}-${hit.matchStart}`} plain dimColor label="⧉" onPress={() => actions.onCopy(hit)} />
-            <Button key={`search-star-${hit.turn}-${hit.messageIndex}-${hit.kind}`} plain label={on ? '★' : '☆'} onPress={() => actions.onBookmark(hit)} />
+            <Button key={`search-star-${hit.turn}-${hit.messageIndex}-${hit.kind}`} plain label={on ? '◆' : '◇'} onPress={() => actions.onBookmark(hit)} />
           </Box>
         )
       })}

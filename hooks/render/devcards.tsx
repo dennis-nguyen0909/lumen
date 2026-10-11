@@ -18,7 +18,7 @@ export const dangerRow = (dangers: readonly Danger[], ctx: RenderCtx): RenderNod
   const rest = dangers.length > 1 ? ` (+${dangers.length - 1} more)` : ''
   return (
     <Text bold {...tint(ctx, color)}>
-      {top.level === 'high' ? '⚠ DANGER' : '⚠ careful'}: {top.reason}{rest}
+      {top.level === 'high' ? '▲ DANGER' : '▲ careful'}: {top.reason}{rest}
     </Text>
   )
 }

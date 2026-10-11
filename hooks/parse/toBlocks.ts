@@ -1,6 +1,7 @@
 import type { AlertKind, Block, Inline, ListItem } from '../contracts'
 import type { MdNode } from '../vendor/mdast'
 import { fromMarkdown } from '../vendor/mdast'
+import { isTex, texToUnicode } from './tex'
 
 const ALERT_RE = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*\n?/i
 const DETAILS_OPEN_RE = /^\s*<details(\s[^>]*)?>/i
@@ -251,8 +252,11 @@ function convertInline(node: MdNode, ctx: Ctx): Inline | Inline[] | null {
       return { type: 'delete', children: convertInlines(node.children ?? [], ctx) }
     case 'inlineCode':
       return { type: 'code', value: node.value ?? '' }
-    case 'inlineMath':
-      return { type: 'text', value: `$${node.value ?? ''}$` }
+    case 'inlineMath': {
+      const tex = node.value ?? ''
+      if (!isTex(tex)) return { type: 'text', value: `$${tex}$` }
+      return { type: 'emphasis', children: [{ type: 'text', value: texToUnicode(tex) }] }
+    }
     case 'link':
       return { type: 'link', href: node.url ?? '', children: convertInlines(node.children ?? [], ctx) }
     case 'linkReference': {

@@ -1,12 +1,14 @@
 import type { RenderNode } from 'claude-code'
 import type { Block, RenderCtx } from '../contracts'
 import { isDiagramLang, renderDiagram } from './diagram'
-import { borderProps, mutedProps, tint } from './style'
+import { styleOf } from '../contracts'
+import { mutedProps, tint } from './style'
 
 type CodeBlock = Extract<Block, { type: 'code' }>
 
 export const FOLD_OVER = 30
-export const FOLD_SHOW = 15
+export const FOLD_SHOW = 20
+export const CODE_INDENT = 2
 export const LINE_NUMBERS_OVER = 10
 
 export const codeKey = (ctx: RenderCtx, path: string): string => `${ctx.messageId}:code:${path}`
@@ -20,11 +22,12 @@ export const splitLines = (value: string): string[] => {
 export const renderCode = (node: CodeBlock, ctx: RenderCtx, path: string): RenderNode => {
   if (isDiagramLang(node.lang)) return renderDiagram(node, ctx, path)
   const { Box, Text, Code, Button } = ctx.el
+  const buttons = styleOf(ctx).copyButtons
   const lines = splitLines(node.value)
   const count = lines.length
   const key = codeKey(ctx, path)
   const expanded = ctx.folded.has(key)
-  const foldable = !node.isOpen && count > FOLD_OVER
+  const foldable = buttons && !node.isOpen && count > FOLD_OVER
   const folded = foldable && !expanded
   const source = folded ? lines.slice(0, FOLD_SHOW).join('\n') : node.value
   const codeProps = {
@@ -33,7 +36,7 @@ export const renderCode = (node: CodeBlock, ctx: RenderCtx, path: string): Rende
     ...(count > LINE_NUMBERS_OVER ? { startLine: 1 } : {}),
   }
   return (
-    <Box flexDirection="column" borderStyle="round" paddingX={1} {...borderProps(ctx, ctx.theme.tokens.border)}>
+    <Box flexDirection="column">
       <Box flexDirection="row" justifyContent="space-between">
         <Text>
           <Text bold {...tint(ctx, ctx.theme.tokens.accent)}>
@@ -44,11 +47,21 @@ export const renderCode = (node: CodeBlock, ctx: RenderCtx, path: string): Rende
             {count} {count === 1 ? 'line' : 'lines'}
           </Text>
         </Text>
-        {node.isOpen ? null : <Button key={`${key}:copy`} dimColor label="⧉ copy" onPress={() => ctx.onCopy(node.value)} />}
+        {buttons && !node.isOpen ? <Button key={`${key}:copy`} dimColor label="[ ⧉ copy ]" onPress={() => ctx.onCopy(node.value)} /> : null}
       </Box>
-      <Code {...codeProps} />
-      {folded ? <Button key={`${key}:fold`} dimColor label={`+${count - FOLD_SHOW} more lines`} onPress={() => ctx.onToggleFold(key)} /> : null}
-      {foldable && expanded ? <Button key={`${key}:fold`} dimColor label="▴ fold" onPress={() => ctx.onToggleFold(key)} /> : null}
+      <Box flexDirection="column" paddingLeft={CODE_INDENT}>
+        <Code {...codeProps} />
+      </Box>
+      {folded ? (
+        <Box paddingLeft={CODE_INDENT}>
+          <Button key={`${key}:fold`} dimColor label={`+${count - FOLD_SHOW} more lines`} onPress={() => ctx.onToggleFold(key)} />
+        </Box>
+      ) : null}
+      {foldable && expanded ? (
+        <Box paddingLeft={CODE_INDENT}>
+          <Button key={`${key}:fold`} dimColor label="show less" onPress={() => ctx.onToggleFold(key)} />
+        </Box>
+      ) : null}
     </Box>
   )
 }

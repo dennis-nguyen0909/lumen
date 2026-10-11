@@ -1,13 +1,15 @@
 import type { RenderNode } from 'claude-code'
 import type { Inline, RenderCtx } from '../contracts'
 import { pushSeg, type Seg } from './seg'
-import { mutedBase, type Base } from './style'
+import { mutedBase, superscript, type Base, type NoteCtx } from './style'
+import { styleOf } from '../contracts'
 
-const WEB_HREF = /^https?:\/\/[^\s\u0000-\u001f\u007f]+$/i
-const FILE_HREF = /^file:\/\/\/[^\s\u0000-\u001f\u007f?#]*$/i
+const SECURE_HREF = /^https:\/\/[^\s\u0000-\u001f\u007f]+$/i
+const LOCAL_HREF = /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?:[/?#][^\s\u0000-\u001f\u007f]*)?$/i
 
 const hostOf = (href: string): string => {
-  if (/^file:/i.test(href)) return href.slice(7)
+  if (/^file:/i.test(href)) return href.replace(/^file:\/*/i, '/')
+  if (/^mailto:/i.test(href)) return href.slice(7)
   const m = /^https?:\/\/([^/?#]+)/i.exec(href)
   return (m?.[1] ?? href).replace(/^www\./i, '').toLowerCase()
 }
@@ -19,8 +21,9 @@ export const linkTarget = (href: string, label: string): string | null => {
   return host
 }
 
-export const isSafeHref = (href: string): boolean =>
-  WEB_HREF.test(href) || (FILE_HREF.test(href) && !href.slice(7).split('/').includes('..'))
+export const isSafeHref = (href: string): boolean => SECURE_HREF.test(href) || LOCAL_HREF.test(href)
+
+const DISCLOSED = /^(?:https?|file|mailto):/i
 
 const TOKEN =
   /(?:~|\.{1,2})?\/[\w.@+~-]+(?:\/[\w.@+~-]+)*(?::\d+(?::\d+)?)?|[\w.@+-]+(?:\/[\w.@+-]+)+(?::\d+(?::\d+)?)?|v?\d+(?:[.,]\d+)*(?:ms|ns|us|µs|min|[smhd]|%|[KMGT]i?B?|x)?/g
@@ -72,6 +75,8 @@ type Style = Omit<Seg, 't' | 'href'>
 const walk = (inl: readonly Inline[], ctx: RenderCtx, style: Style, segs: Seg[], opts: FlattenOpts, autoColor: boolean): void => {
   const tk = ctx.theme.tokens
   const mono = ctx.theme.isMono
+  const st = styleOf(ctx)
+  const notes = (ctx as NoteCtx).notes
   for (const n of inl) {
     switch (n.type) {
       case 'text': {
@@ -80,7 +85,8 @@ const walk = (inl: readonly Inline[], ctx: RenderCtx, style: Style, segs: Seg[],
           break
         }
         for (const piece of tokenizePlain(n.value)) {
-          const color = piece.kind === 'number' ? tk.number : piece.kind === 'path' ? tk.path : undefined
+          const color =
+            piece.kind === 'number' && st.highlightNumbers ? tk.number : piece.kind === 'path' && st.highlightPaths ? tk.path : undefined
           pushSeg(segs, color ? { ...style, color, t: piece.t } : { ...style, t: piece.t })
         }
         break
@@ -100,7 +106,14 @@ const walk = (inl: readonly Inline[], ctx: RenderCtx, style: Style, segs: Seg[],
         break
       case 'link': {
         if (!isSafeHref(n.href)) {
-          walk(n.children, ctx, style, segs, opts, autoColor)
+          const isFile = /^file:/i.test(n.href)
+          const plainStyle: Style = mono ? { ...style, underline: !isFile } : { ...style, color: isFile ? tk.path : tk.link, underline: !isFile }
+          const shown: Seg[] = []
+          walk(n.children, ctx, plainStyle, shown, opts, false)
+          for (const s of shown) pushSeg(segs, s)
+          const label = shown.map(x => x.t).join('')
+          const host = DISCLOSED.test(n.href) ? linkTarget(n.href, label) : null
+          if (host) pushSeg(segs, { ...(mono ? { dim: true } : { color: tk.muted }), t: ` (${host})` })
           break
         }
         const linkStyle: Style = mono ? { ...style, underline: true } : { ...style, color: tk.link, underline: true }
@@ -122,9 +135,12 @@ const walk = (inl: readonly Inline[], ctx: RenderCtx, style: Style, segs: Seg[],
       case 'break':
         pushSeg(segs, { ...style, t: opts.flat ? ' ' : '\n' })
         break
-      case 'footnoteRef':
-        pushSeg(segs, { ...(mono ? { dim: true } : { color: tk.muted }), t: `[^${n.label}]` })
+      case 'footnoteRef': {
+        const num = notes?.get(n.label)
+        if (num === undefined) pushSeg(segs, { ...(mono ? { dim: true } : { color: tk.muted }), t: `[^${n.label}]` })
+        else pushSeg(segs, { ...(mono ? {} : { color: tk.accent }), t: superscript(num) })
         break
+      }
       case 'html':
         pushSeg(segs, { ...style, ...(mono ? { dim: true } : { color: tk.muted }), t: n.value })
         break

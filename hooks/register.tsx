@@ -3,18 +3,19 @@ import type { EngineInterface, Register, RenderElement, RenderNode, RenderSurfac
 
 import type { Block, RenderCtx, RenderStyle } from './contracts'
 import { DEFAULT_STYLE } from './contracts'
-import { clockText, endedAt, matchNote, promptKey, sentAt, withRecord, compactTokens, contextAlerts, dangerOf, detectTerminal, errorHeadline, exportHtml, formatDuration, limitLabel, meter, parseBranchStatus, parseHttpResponse, parseStackTrace, parseTestOutput, quietSummary, removeBookmark, resetCountdown, searchTranscript, setupReport, stripAnsi, summarizeTurn, toggleBookmark } from './dev'
+import { failureLine, homeFrom, shortPath, clockText, endedAt, matchNote, promptKey, sentAt, withRecord, compactTokens, contextAlerts, dangerOf, detectTerminal, errorHeadline, exportHtml, formatDuration, limitLabel, meter, parseBranchStatus, parseHttpResponse, parseStackTrace, parseTestOutput, quietSummary, removeBookmark, resetCountdown, searchTranscript, setupReport, stripAnsi, summarizeTurn, toggleBookmark } from './dev'
 import type { Bookmark, BranchStatus, TermEnv, TestSummary } from './dev'
 import { drawDiagram, drawGraphic } from './diagram'
 import { DEMO, HELP, HINT } from './help'
 import { parse } from './parse'
-import { copyReplyButton, renderBlocks } from './render'
+import { copyReplyButton, copyReplyRule, isNarration, renderBlocks, renderReply } from './render'
 import { band, dangerRow, httpCard, outline, paneFrame, sectionHeader, stackCard, testCard, themeGallery, turnFooter } from './render/devcards'
 import type { OutlineFile, OutlineTurn } from './render/devcards'
 import { renderLinear } from './render/linear'
 import { searchPane } from './render/searchPane'
-import { editDiffCard, quietRow, writeCard } from './render/toolrows'
-import { toolCallRow, toolGroupRow } from './render/toolgroup'
+import { editDiffCard, expandedShell, failureRow, quietRow, quietShellResult, resultDiffCard, writeCard } from './render/toolrows'
+import { quietGroup, toolCallRow, toolGroupRow } from './render/toolgroup'
+import type { ToolStyle } from './render/toolgroup'
 import { clockSuffix, promptBubble } from './render/prompt'
 import type { PromptStyle } from './render/prompt'
 import { PRESETS, PRESET_NAMES, overridesFromOptions, resolveTheme } from './theme'
@@ -89,7 +90,8 @@ let turnStart = 0
 let acc: TurnAcc = { edits: new Map(), commands: [], tests: null, costAtStart: null }
 let isLinear = false
 let graphicsOn = true
-let places = { cwd: '', home: '' }
+let places = { root: '', home: '' }
+let toolStyle: ToolStyle = 'chat'
 let renderStyle: RenderStyle = DEFAULT_STYLE
 let clockMode: 'off' | '24h' | '12h' = 'off'
 const expandedCalls = new Set<string>()
@@ -157,13 +159,14 @@ const ctxFor = async ($: EngineInterface, e: { surface: RenderSurface; component
   }
 }
 
-const drawMarkdown = (text: string, ctx: RenderCtx, withCopy: boolean): RenderElement | null => {
+const drawMarkdown = (text: string, ctx: RenderCtx, withCopy: boolean, reply?: { isFirstOfReply: boolean }): RenderElement | null => {
   const blocks = parse(text)
   if (blocks.length === 0) return null
-  const { Box } = ctx.el
+  const { Box, Text } = ctx.el
   if (ctx.isLinear) return asElement(renderLinear(blocks, ctx), ctx)
-  const body = renderBlocks(blocks, ctx)
-  const worthCopy = withCopy && blocks.length >= 2 && text.length >= 400 && blocks.some(b => b.type === 'code' || b.type === 'table')
+  if (reply && toolStyle === 'tree-bold' && isNarration(blocks)) return <Text bold>{text.trim()}</Text>
+  const body = reply ? renderReply(blocks, ctx, reply) : renderBlocks(blocks, ctx)
+  const worthCopy = withCopy && renderStyle.copyButtons && copyReplyRule(blocks, text) !== null && text.length >= 400 && blocks.some(b => b.type === 'code' || b.type === 'table')
   if (!worthCopy) return asElement(body, ctx)
   return (
     <Box flexDirection="column">
@@ -187,6 +190,17 @@ async function firstDrawn($: EngineInterface, id: string): Promise<number> {
   const now = await $.clock.now()
   $.clock.after(0, () => void $.state.set(ref, now, { ifVersion: 0 }))
   return now
+}
+
+async function refreshPlaces($: EngineInterface) {
+  try {
+    const root = await $.session.root().catch(() => '')
+    const cwd = root ? root : await $.session.cwd().catch(() => '')
+    const home = homeFrom({ HOME: (await $.env.get('HOME').catch(() => undefined)) ?? undefined, USERPROFILE: (await $.env.get('USERPROFILE').catch(() => undefined)) ?? undefined })
+    places = { root: cwd, home }
+  } catch {
+    return
+  }
 }
 
 async function termEnv($: EngineInterface): Promise<TermEnv> {
@@ -252,6 +266,7 @@ export const register: Register = async (on, options) => {
   isLinear = options.linear === true
   graphicsOn = options.graphics !== 'text'
   themeOverrides = overridesFromOptions(options as Record<string, unknown>)
+  toolStyle = pick(options.toolStyle, ['chat', 'tree-dim', 'tree-bold', 'classic'] as const, 'chat')
   clockMode = pick(options.clock, ['off', '24h', '12h'] as const, 'off')
   renderStyle = {
     headingStyle: pick(options.headingStyle, ['banner', 'bold', 'underline', 'uppercase'] as const, 'banner'),
@@ -269,7 +284,7 @@ export const register: Register = async (on, options) => {
 
   on('session.start', async ($, e, next) => {
     await loadTheme($, String(options.theme ?? ''))
-    places = { cwd: await $.session.cwd(), home: (await $.env.get('HOME')) ?? '' }
+    await refreshPlaces($)
     await $.command.register({ name: 'lumen', description: 'outline, search, setup, export, band, theme, copy, save, explain, handoff, demo', argumentHint: '[outline|search|setup|export|band|theme|copy|save|explain|handoff|demo]' })
     void refreshGit($)
     $.clock.every(15000, () => void refreshGit($))
@@ -431,7 +446,7 @@ export const register: Register = async (on, options) => {
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     try {
       const ctx = await ctxFor($, e)
-      return drawMarkdown(e.props.text, ctx, true) ?? next(e)
+      return drawMarkdown(e.props.text, ctx, true, { isFirstOfReply: e.props.isFirstOfReply }) ?? next(e)
     } catch {
       return next(e)
     }
@@ -453,8 +468,10 @@ export const register: Register = async (on, options) => {
   on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
     if (e.props.isExpanded) for (const call of e.props.calls) if (call.tool_use_id) markExpanded(call.tool_use_id)
     if (options.toolRows === false || isLinear || e.props.isExpanded || e.props.calls.length === 0) return next(e)
+    await refreshPlaces($)
     const ctx = await ctxFor($, e)
-    return asElement(toolGroupRow(e.props.calls, e.props.isActive, ctx, places), ctx)
+    const row = options.toolOutput === 'quiet' ? quietGroup(e.props.calls, e.props.isActive, ctx, places, toolStyle) : toolGroupRow(e.props.calls, e.props.isActive, ctx, places, toolStyle)
+    return asElement(row, ctx)
   }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
@@ -475,19 +492,15 @@ export const register: Register = async (on, options) => {
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     const tool = e.props.tool
     const input = (e.props.input ?? {}) as Record<string, unknown>
-    if (options.diffCards !== false && !isLinear && typeof input.file_path === 'string' && (tool === 'Edit' || tool === 'Write') && !e.props.isErrored) {
-      const ctx = await ctxFor($, e)
-      const card = tool === 'Edit'
-        ? editDiffCard(input.file_path, String(input.old_string ?? ''), String(input.new_string ?? ''), ctx)
-        : writeCard(input.file_path, String(input.content ?? ''), ctx)
-      return asElement(card, ctx)
-    }
+    if (typeof e.props.tool_use_id === 'string' && e.props.input) rememberInput(e.props.tool_use_id, e.props.input)
+    void input
     const command = tool === 'Bash' ? (e.props.input as { command?: unknown } | null)?.command : undefined
     const dangers = typeof command === 'string' ? dangerOf(command) : []
     const compact = options.toolRows !== false && !isLinear && !expandedCalls.has(e.props.tool_use_id)
     if (dangers.length === 0 && !compact) return next(e)
+    if (compact) await refreshPlaces($)
     const ctx = await ctxFor($, e)
-    const own = compact ? toolCallRow(e.props, ctx, places) : await next(e)
+    const own = compact ? toolCallRow(e.props, ctx, places, toolStyle, options.toolOutput === 'quiet' ? 'quiet' : 'full') : await next(e)
     if (dangers.length === 0) return asElement(own, ctx)
     const { Box } = ctx.el
     return (
@@ -500,10 +513,29 @@ export const register: Register = async (on, options) => {
 
   on('ui.render', { component: 'ToolResult' }, async ($, e, next) => {
     const tool = e.props.tool
-    if (options.diffCards !== false && !isLinear && (tool === 'Edit' || tool === 'Write') && !e.props.isErrored) {
-      const input = (callInputs.get(e.props.tool_use_id) ?? {}) as Record<string, unknown>
+    const id = e.props.tool_use_id
+    const input = (callInputs.get(id) ?? {}) as Record<string, unknown>
+    if (options.diffCards !== false && !isLinear && (tool === 'Edit' || tool === 'Write' || tool === 'MultiEdit') && !e.props.isErrored) {
+      await refreshPlaces($)
       const ctx = await ctxFor($, e)
-      return asElement(quietRow(`${tool === 'Edit' ? 'Edited' : 'Wrote'} ${typeof input.file_path === 'string' ? input.file_path : 'file'}`, ctx), ctx)
+      const path = typeof input.file_path === 'string' ? input.file_path : ''
+      const key = `${ctx.messageId}:diff`
+      const card = resultDiffCard(path, e.props.output, ctx, places, ctx.folded.has(key), () => ctx.onToggleFold(key), input)
+        ?? (tool === 'Edit' && path ? editDiffCard(path, String(input.old_string ?? ''), String(input.new_string ?? ''), ctx)
+        : tool === 'Write' && path ? writeCard(path, String(input.content ?? ''), ctx)
+        : quietRow(`${tool === 'Write' ? 'Wrote' : 'Edited'} ${path ? shortPath(path, places) : 'file'}`, ctx))
+      return asElement(card, ctx)
+    }
+    if (e.props.isErrored && options.toolOutput === 'quiet' && !isLinear) {
+      const f = failureLine(e.props.output)
+      if (f) {
+        const ctx = await ctxFor($, e)
+        return asElement(failureRow(f, ctx, toolStyle), ctx)
+      }
+    }
+    if (tool === 'Bash' && expandedCalls.has(id) && typeof input.command === 'string' && !isLinear) {
+      const ctx = await ctxFor($, e)
+      return asElement(expandedShell(input.command, e.props.output, ctx), ctx)
     }
     if (options.toolOutput === 'quiet' && READ_TOOLS.has(tool) && !e.props.isErrored) {
       const lines = stripAnsi(outputText(e.props.output) || (Array.isArray(e.props.output) ? e.props.output.join('\n') : '')).split('\n').filter(l => l.trim() !== '').length
@@ -511,6 +543,11 @@ export const register: Register = async (on, options) => {
       if (summary) {
         const ctx = await ctxFor($, e)
         return asElement(quietRow(summary, ctx), ctx)
+      }
+      if (tool === 'Bash') {
+        const ctx = await ctxFor($, e)
+        const preview = quietShellResult(e.props.output, ctx)
+        if (preview) return asElement(preview, ctx)
       }
     }
     if (tool !== 'Bash') return next(e)
@@ -593,7 +630,7 @@ export const register: Register = async (on, options) => {
 
   on('lumen.markdown', async ($, e, next) => {
     const ctx = await ctxFor($, { surface: e.surface as RenderSurface, component: 'AssistantMessage', requestId: 'lumen-markdown', viewport: { columns: e.columns + 4 } })
-    const tree = drawMarkdown(e.text, ctx, false)
+    const tree = drawMarkdown(e.text, { ...ctx, style: { ...renderStyle, copyButtons: false } }, false)
     return tree ? { value: tree } : next(e)
   })
 }

@@ -1,3 +1,4 @@
+import { stripAnsi } from './ansi'
 import { isReadOnlyCommand } from './shell'
 
 const rec = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null)
@@ -177,4 +178,30 @@ export const quietSummary = (tool: string, input: unknown, output: unknown, isEr
     default:
       return null
   }
+}
+
+const streamLines = (value: unknown): string[] => {
+  if (typeof value !== 'string' || value === '') return []
+  const lines = stripAnsi(value).replace(/\r\n?/g, '\n').split('\n')
+  if (lines[lines.length - 1] === '') lines.pop()
+  return lines
+}
+
+export const shellStreams = (output: unknown): { stdout: string[]; stderr: string[] } => {
+  if (typeof output === 'string') return { stdout: streamLines(output), stderr: [] }
+  const r = rec(output)
+  return r ? { stdout: streamLines(r.stdout), stderr: streamLines(r.stderr) } : { stdout: [], stderr: [] }
+}
+
+export type ShellPreview = { lines: string[]; more: number }
+
+export const QUIET_PREVIEW_LINES = 3
+
+export const quietPreview = (output: unknown, limit: number = QUIET_PREVIEW_LINES): ShellPreview | null => {
+  const r = rec(output)
+  if (r && (r.backgroundTaskId !== undefined && r.backgroundTaskId !== null && r.backgroundTaskId !== '')) return null
+  if (r && (r.isImage === true || r.interrupted === true)) return null
+  const { stdout, stderr } = shellStreams(output)
+  const real = [...stdout, ...stderr].filter(l => l.trim() !== '')
+  return { lines: real.slice(0, limit), more: Math.max(0, real.length - limit) }
 }

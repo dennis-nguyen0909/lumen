@@ -87,7 +87,9 @@ test('safe command keeps the engine row only', async ($, on) => {
 
 test('edit calls draw a diff card', async ($, on) => {
   engineRow(on)
-  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'ToolUse', props: { tool_use_id: 't4', tool: 'Edit', input: { file_path: '/repo/src/a.ts', old_string: 'const a = 1\n', new_string: 'const a = 2\nconst b = 3\n' }, isRunning: false, isErrored: false, isInterrupted: false } })
+  const use = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'ToolUse', props: { tool_use_id: 't4', tool: 'Edit', input: { file_path: '/repo/src/a.ts', old_string: 'const a = 1\n', new_string: 'const a = 2\nconst b = 3\n' }, isRunning: false, isErrored: false, isInterrupted: false } })
+  await use.unmount()
+  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'ToolResult', props: { tool_use_id: 't4', tool: 'Edit', output: { structuredPatch: [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 2, lines: ['-const a = 1', '+const a = 2', '+const b = 3'] }] }, isErrored: false } })
   expect(await ui.find({ type: 'Code' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /\+2/ })).toBeDefined()
   await ui.unmount()
@@ -104,7 +106,7 @@ test('quiet mode collapses read-only output', { options: { toolOutput: 'quiet' }
 test('quiet mode still shows errors', { options: { toolOutput: 'quiet' } }, async ($, on) => {
   engineRow(on)
   const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'ToolResult', props: { tool_use_id: 't6', tool: 'Grep', output: 'grep: bad regex', isErrored: true } })
-  expect(await ui.find({ type: 'Text', text: /engine row/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /bad regex/ })).toBeDefined()
   await ui.unmount()
 })
 
@@ -201,6 +203,7 @@ test('ctrl+o expanded group gives its calls back to the engine', async ($, on) =
 })
 
 test('clock stamps the turn footer', { options: { clock: '24h' } }, async ($, on) => {
+  on('clock.now', () => ({ value: 1760000000000 }))
   on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200000 }, rateLimits: [] } }))
   const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'TurnDuration', props: { word: 'Baked', durationMs: 5000 } })
   expect(await ui.find({ type: 'Text', text: /5s/ })).toBeDefined()

@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
 import type { Block, Inline } from '../../hooks/contracts'
 import { clearParseCache, parse, parseFull } from '../../hooks/parse'
+import { texToUnicode } from '../../hooks/parse/tex'
 
 const first = (text: string): Block => parseFull(text)[0]!
 const plain = (inl: Inline[]): string =>
@@ -36,9 +37,25 @@ describe('block constructs', () => {
     expect(kids.find((i) => i.type === 'image')).toEqual({ type: 'image', src: 'i.png', alt: 'g' })
   })
 
-  test('inline math becomes dollar text', () => {
-    const b = first('see $x^2$ now') as Extract<Block, { type: 'paragraph' }>
-    expect(plain(b.children)).toBe('see $x^2$ now')
+  test('inline math becomes italic unicode without dollars', () => {
+    const b = first('see $x^2 + \\alpha \\le \\rho_1$ now') as Extract<Block, { type: 'paragraph' }>
+    expect(plain(b.children)).toBe('see x² + α ≤ ρ₁ now')
+    expect(b.children.some((i) => i.type === 'emphasis')).toBe(true)
+  })
+
+  test('tex commands map to unicode', () => {
+    expect(texToUnicode('\\sum_{i=1}^{n} x_i \\times \\infty \\to \\pm\\approx')).toBe('Σᵢ₌₁ⁿ xᵢ × ∞ → ±≈')
+    expect(texToUnicode('\\frac{a}{b+c}')).toBe('a/(b+c)')
+    expect(texToUnicode('\\sqrt{x}')).toBe('√x')
+    expect(texToUnicode('\\cdot \\ne \\ge')).toBe('· ≠ ≥')
+  })
+
+  test('amounts and shell vars stay literal', () => {
+    const a = first('costs $5 and $6 now') as Extract<Block, { type: 'paragraph' }>
+    expect(plain(a.children)).toBe('costs $5 and $6 now')
+    expect(a.children.some((i) => i.type === 'emphasis')).toBe(false)
+    const b = first('use $HOME dir') as Extract<Block, { type: 'paragraph' }>
+    expect(plain(b.children)).toBe('use $HOME dir')
   })
 
   test('fenced code with lang and meta', () => {

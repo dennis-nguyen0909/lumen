@@ -1,10 +1,34 @@
 import type { RenderNode } from 'claude-code'
 
 import type { RenderCtx } from '../contracts'
-import { mutedProps, tint } from './style'
+import { describeShell, programsOf } from '../dev/describeShell'
+import { failureLine } from '../dev/failure'
+import { placesOf, shortenPaths, shortPath } from '../dev/places'
+import type { Places, PlacesLike } from '../dev/places'
+import { isReadOnlyCommand } from '../dev/shell'
+import { failureRow, quietShellResult, shellTokens } from './toolrows'
+import type { ToolStyle } from './toolrows'
+import { tint } from './style'
 import { strWidth } from './width'
 
-export type ToolCallLike = { tool: string; input: unknown; isRunning: boolean; isErrored: boolean; isInterrupted: boolean }
+export { promptBubble } from './prompt'
+export type { PromptStyle } from './prompt'
+export type { ToolStyle } from './toolrows'
+
+export type ToolCallLike = {
+  tool: string
+  input: unknown
+  isRunning: boolean
+  isErrored: boolean
+  isInterrupted: boolean
+  output?: unknown
+}
+
+export type SegKind = 'verb' | 'command' | 'path' | 'plain'
+
+export type Seg = { text: string; kind: SegKind }
+
+export type LabelMode = 'full' | 'quiet'
 
 const GROUPS: [RegExp, string, string][] = [
   [/^(Bash|PowerShell)$/, 'ran', 'command'],
@@ -23,7 +47,9 @@ const VERBS: Record<string, string> = {
   Grep: 'Searched', Glob: 'Listed', LS: 'Listed', WebFetch: 'Fetched', WebSearch: 'Searched the web for', Agent: 'Delegated', Task: 'Delegated', Skill: 'Loaded skill',
 }
 
-const TARGETS = ['command', 'file_path', 'notebook_path', 'path', 'pattern', 'url', 'query', 'description', 'skill', 'prompt']
+export const TARGETS = ['command', 'file_path', 'notebook_path', 'path', 'pattern', 'url', 'query', 'description', 'skill', 'prompt'] as const
+
+const PATH_FIELDS = new Set(['file_path', 'notebook_path', 'path'])
 
 export const mcpName = (tool: string): string | null => {
   const m = /^mcp__(.+?)__(.+)$/.exec(tool)
@@ -52,105 +78,235 @@ export const groupSummary = (calls: readonly { tool: string }[]): string => {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-const field = (input: unknown, keys: readonly string[]): string | undefined => {
+const field = (input: unknown, keys: readonly string[]): { key: string; value: string } | undefined => {
   if (input === null || typeof input !== 'object') return undefined
   for (const k of keys) {
     const v = (input as Record<string, unknown>)[k]
-    if (typeof v === 'string' && v.trim() !== '') return v
+    if (typeof v === 'string' && v.trim() !== '') return { key: k, value: v }
   }
   return undefined
 }
 
-export const shortenPath = (path: string, cwd: string, home: string): string => {
-  if (cwd && path.startsWith(`${cwd}/`)) return path.slice(cwd.length + 1)
-  if (home && path.startsWith(`${home}/`)) return `~${path.slice(home.length)}`
-  return path
+const one = (input: unknown, key: string): string | undefined => field(input, [key])?.value
+
+const num = (input: unknown, key: string): number | undefined => {
+  const v = input !== null && typeof input === 'object' ? (input as Record<string, unknown>)[key] : undefined
+  return typeof v === 'number' && Number.isFinite(v) ? v : undefined
 }
 
-export const callTarget = (input: unknown, places: { cwd: string; home: string }): string | undefined => {
-  const raw = field(input, TARGETS)
-  if (raw === undefined) return undefined
+const firstLine = (raw: string): { head: string; more: string } => {
   const lines = raw.trim().split('\n')
-  const first = lines[0]!.trim()
-  const more = lines.length > 1 ? ` (+${lines.length - 1} more line${lines.length === 2 ? '' : 's'})` : ''
-  return (first.startsWith('/') ? shortenPath(first, places.cwd, places.home) : first) + more
+  const extra = lines.length - 1
+  return { head: lines[0]!.trim(), more: extra > 0 ? ` (+${extra} more line${extra === 1 ? '' : 's'})` : '' }
 }
 
-export const callLabel = (call: { tool: string; input: unknown }, places: { cwd: string; home: string }): string => {
-  const verb = VERBS[call.tool] ?? (mcpName(call.tool) ? `Used ${mcpName(call.tool)}` : call.tool)
-  const target = call.tool.startsWith('mcp__') ? undefined : callTarget(call.input, places)
-  return target ? `${verb} ${target}` : verb
+const isShellTool = (tool: string): boolean => tool === 'Bash' || tool === 'PowerShell'
+
+const verbOf = (tool: string): string => VERBS[tool] ?? (mcpName(tool) ? `Used ${mcpName(tool)}` : tool)
+
+const withMarker = (segs: Seg[], more: string): Seg[] => (more === '' ? segs : [...segs, { text: more, kind: 'plain' }])
+
+const quietShellSegs = (call: ToolCallLike, places: Places): Seg[] => {
+  const command = one(call.input, 'command') ?? ''
+  const plain = call.tool === 'Bash' ? describeShell(command, places) : undefined
+  if (plain !== undefined) {
+    const at = plain.indexOf(' ')
+    return at < 0 ? [{ text: plain, kind: 'verb' }] : [{ text: plain.slice(0, at), kind: 'verb' }, { text: plain.slice(at), kind: 'plain' }]
+  }
+  const description = one(call.input, 'description')
+  if (description === undefined) return fullShellSegs(command, places)
+  const programs = call.tool === 'Bash' ? programsOf(command) : []
+  const d = firstLine(description)
+  return withMarker([{ text: programs.length > 0 ? `${d.head} · ${programs.join(', ')}` : d.head, kind: 'plain' }], d.more)
 }
 
-const statusOf = (ctx: RenderCtx, failed: boolean, running: boolean, interrupted: boolean): { color: string | undefined; glyph: string } => {
+const fullShellSegs = (command: string, places: Places): Seg[] => {
+  const c = firstLine(command)
+  return withMarker([{ text: 'Ran', kind: 'verb' }, { text: ` ${shortenPaths(c.head, places)}`, kind: 'command' }], c.more)
+}
+
+export const callSegments = (call: { tool: string; input: unknown }, placesIn: PlacesLike, mode: LabelMode = 'full'): Seg[] => {
+  const places = placesOf(placesIn)
+  const { tool, input } = call
+  if (isShellTool(tool)) {
+    if (mode === 'quiet') return quietShellSegs(call as ToolCallLike, places)
+    const command = one(input, 'command')
+    return command === undefined ? [{ text: verbOf(tool), kind: 'verb' }] : fullShellSegs(command, places)
+  }
+  const verb: Seg = { text: verbOf(tool), kind: 'verb' }
+  if (tool.startsWith('mcp__')) return [verb]
+  if (tool === 'Grep') {
+    const pattern = one(input, 'pattern')
+    const path = one(input, 'path')
+    if (pattern !== undefined) {
+      const p = firstLine(pattern)
+      return withMarker([verb, { text: ` ${path === undefined ? '.' : shortPath(path, places)}`, kind: 'path' }, { text: ` for "${p.head}"`, kind: 'plain' }], p.more)
+    }
+  }
+  if (tool === 'Read') {
+    const path = field(input, ['file_path', 'path'])
+    const offset = num(input, 'offset')
+    const limit = num(input, 'limit')
+    if (path !== undefined && (offset !== undefined || limit !== undefined)) {
+      const from = offset ?? 1
+      const range = limit !== undefined ? ` lines ${from}–${from + limit - 1}` : ` from line ${from}`
+      return [verb, { text: ` ${shortPath(path.value, places)}`, kind: 'path' }, { text: range, kind: 'plain' }]
+    }
+  }
+  const hit = field(input, tool === 'Skill' ? ['skill', ...TARGETS] : TARGETS)
+  if (hit === undefined) return [verb]
+  const t = firstLine(hit.value)
+  const isPath = PATH_FIELDS.has(hit.key)
+  const segs: Seg[] = [verb, { text: ` ${isPath ? shortPath(t.head, places) : t.head}`, kind: isPath ? 'path' : 'plain' }]
+  const args = tool === 'Skill' ? one(input, 'args') : undefined
+  if (args !== undefined) segs.push({ text: ` ${firstLine(args).head}`, kind: 'plain' })
+  return withMarker(segs, t.more)
+}
+
+export const segsText = (segs: readonly Seg[]): string => segs.map(s => s.text).join('')
+
+export const callLabel = (call: { tool: string; input: unknown }, places: PlacesLike, mode: LabelMode = 'full'): string =>
+  segsText(callSegments(call, places, mode))
+
+export const callTarget = (input: unknown, places: PlacesLike): string | undefined => {
+  const hit = field(input, TARGETS)
+  if (hit === undefined) return undefined
+  const p = placesOf(places)
+  const t = firstLine(hit.value)
+  return (PATH_FIELDS.has(hit.key) ? shortPath(t.head, p) : t.head) + t.more
+}
+
+type Status = { color: string; glyph: string; suffix: 'failed' | 'interrupted' | null }
+
+const statusOf = (ctx: RenderCtx, failed: boolean, running: boolean, interrupted: boolean): Status => {
   const t = ctx.theme.tokens
-  if (failed) return { color: t.danger, glyph: '●' }
-  if (running) return { color: t.accent, glyph: '◌' }
-  if (interrupted) return { color: t.muted, glyph: '○' }
-  return { color: t.success, glyph: '●' }
+  if (failed) return { color: t.danger, glyph: '●', suffix: 'failed' }
+  if (running) return { color: t.accent, glyph: '◌', suffix: null }
+  if (interrupted) return { color: t.muted, glyph: '○', suffix: 'interrupted' }
+  return { color: t.success, glyph: '●', suffix: null }
 }
 
-const row = (ctx: RenderCtx, parts: RenderNode[], plainLength: number, status: { color: string | undefined; glyph: string }): RenderNode => {
-  const { Box, Text } = ctx.el
-  const cap = Math.max(20, Math.floor(ctx.columns * 0.7))
-  const w = Math.min(plainLength + 2, cap)
-  return (
-    <Box flexDirection="row" justifyContent="flex-end" width="100%">
-      <Box width={w} flexDirection="row" justifyContent="flex-end">
-        <Text wrap="truncate-end" {...mutedProps(ctx)}>{parts}</Text>
-        <Text {...tint(ctx, status.color ?? ctx.theme.tokens.muted)}> {status.glyph}</Text>
-      </Box>
-    </Box>
-  )
+type Role = 'verb' | 'plain' | 'path' | 'cmd' | 'flag' | 'string'
+
+const isDim = (style: ToolStyle): boolean => style === 'chat' || style === 'tree-dim'
+
+const roleProps = (ctx: RenderCtx, style: ToolStyle, role: Role): Record<string, unknown> => {
+  const t = ctx.theme.tokens
+  const dim = isDim(style)
+  const bold = style === 'tree-bold' || (style === 'classic' && role === 'verb')
+  const out: Record<string, unknown> = bold ? { bold: true } : {}
+  if (role === 'path') return { ...out, ...tint(ctx, t.path) }
+  if (role === 'cmd') return { ...out, ...tint(ctx, t.accent) }
+  if (role === 'string') return { ...out, ...tint(ctx, t.success) }
+  if (role === 'flag') return { ...out, ...(ctx.theme.isMono ? { dimColor: true } : { color: t.muted }) }
+  if (ctx.theme.isMono) return dim ? { ...out, dimColor: true } : out
+  return { ...out, color: dim ? t.muted : t.text }
 }
 
-export const toolGroupRow = (calls: readonly ToolCallLike[], isActive: boolean, ctx: RenderCtx, places: { cwd: string; home: string }): RenderNode => {
+const segNodes = (seg: Seg, ctx: RenderCtx, style: ToolStyle): RenderNode => {
   const { Text } = ctx.el
-  const failed = calls.filter(c => c.isErrored).length
-  const running = isActive && calls.some(c => c.isRunning)
-  const last = calls[calls.length - 1]
-  const lastTarget = last ? callTarget(last.input, places) : undefined
-  const summary = groupSummary(calls)
-  const parts: RenderNode[] = [summary]
-  let plain = summary
-  if (failed) {
-    parts.push(<Text {...tint(ctx, ctx.theme.tokens.danger)}>{` · ${failed} failed`}</Text>)
-    plain += ` · ${failed} failed`
+  if (seg.kind === 'command') {
+    return (
+      <Text>
+        {shellTokens(seg.text).map(tok => <Text {...roleProps(ctx, style, tok.role)}>{tok.text}</Text>)}
+      </Text>
+    )
   }
-  if (lastTarget && !last!.tool.startsWith('mcp__')) {
-    parts.push(` · last: ${lastTarget}`)
-    plain += ` · last: ${lastTarget}`
-  }
-  return row(ctx, parts, strWidth(plain), statusOf(ctx, failed > 0, running, false))
+  return <Text {...roleProps(ctx, style, seg.kind === 'verb' ? 'verb' : seg.kind === 'path' ? 'path' : 'plain')}>{seg.text}</Text>
 }
 
-export const toolCallRow = (call: ToolCallLike, ctx: RenderCtx, places: { cwd: string; home: string }): RenderNode => {
-  const label = callLabel(call, places)
-  return row(ctx, [label], strWidth(label), statusOf(ctx, call.isErrored, call.isRunning, call.isInterrupted))
-}
-
-export type PromptStyle = 'bubble' | 'bar' | 'off'
-
-export const promptBubble = (text: string, style: PromptStyle, ctx: RenderCtx): RenderNode => {
+const frame = (ctx: RenderCtx, style: ToolStyle, status: Status, segs: readonly Seg[], tail: readonly Seg[] = []): RenderNode => {
   const { Box, Text } = ctx.el
   const t = ctx.theme.tokens
-  const lines = text.replace(/\s+$/, '').split('\n')
-  const body = (
-    <Box flexDirection="column">
-      {lines.map(line => <Text {...tint(ctx, t.text)}>{line === '' ? ' ' : line}</Text>)}
-    </Box>
+  const suffix = status.suffix === null ? null : <Text {...(status.suffix === 'failed' ? tint(ctx, t.danger) : roleProps(ctx, 'chat', 'plain'))}>{` ${status.suffix}`}</Text>
+  const plain = segsText(segs) + segsText(tail) + (status.suffix === null ? '' : ` ${status.suffix}`)
+  const label = (
+    <Text wrap="truncate-end">
+      {segs.map(s => segNodes(s, ctx, style))}
+      {tail.map(s => segNodes(s, ctx, style))}
+      {suffix}
+    </Text>
   )
-  if (style === 'bar') {
+  const dot = <Text {...tint(ctx, status.color)}>{status.glyph}</Text>
+  if (style === 'chat') {
+    const cap = Math.max(20, Math.floor(ctx.columns * 0.6))
+    const w = Math.min(strWidth(plain) + 2, cap)
+    return (
+      <Box flexDirection="row" justifyContent="flex-end" width="100%">
+        <Box width={w} flexDirection="row" justifyContent="flex-end">
+          {label}
+          <Text> </Text>
+          {dot}
+        </Box>
+      </Box>
+    )
+  }
+  if (style === 'classic') {
     return (
       <Box flexDirection="row">
-        <Text bold {...tint(ctx, t.accent)}>▌ </Text>
-        {body}
+        <Box width={2} flexShrink={0}>
+          {dot}
+        </Box>
+        {label}
       </Box>
     )
   }
   return (
-    <Box borderStyle="round" paddingX={1} alignSelf="flex-start" {...(ctx.theme.isMono ? {} : { borderColor: t.accent })}>
-      {body}
+    <Box flexDirection="row">
+      <Box width={4} flexShrink={0}>
+        <Text {...tint(ctx, status.color)}>{'  ⎿ '}</Text>
+      </Box>
+      {label}
+    </Box>
+  )
+}
+
+export const toolCallRow = (call: ToolCallLike, ctx: RenderCtx, places: PlacesLike, toolStyle: ToolStyle = 'chat', mode: LabelMode = 'full'): RenderNode =>
+  frame(ctx, toolStyle, statusOf(ctx, call.isErrored, call.isRunning, call.isInterrupted), callSegments(call, places, mode))
+
+export const toolGroupRow = (calls: readonly ToolCallLike[], isActive: boolean, ctx: RenderCtx, places: PlacesLike, toolStyle: ToolStyle = 'chat'): RenderNode => {
+  const p = placesOf(places)
+  const failed = calls.filter(c => c.isErrored).length
+  const running = isActive && calls.some(c => c.isRunning)
+  const interrupted = failed === 0 && !running && calls.some(c => c.isInterrupted)
+  const last = calls[calls.length - 1]
+  const lastTarget = last && !last.tool.startsWith('mcp__') ? callTarget(last.input, p) : undefined
+  const segs: Seg[] = [{ text: groupSummary(calls), kind: 'verb' }]
+  const tail: Seg[] = []
+  if (failed > 0) tail.push({ text: ` · ${failed} failed`, kind: 'plain' })
+  if (lastTarget !== undefined) tail.push({ text: ` · last: ${lastTarget}`, kind: 'plain' })
+  const status = { ...statusOf(ctx, failed > 0, running, interrupted), suffix: null }
+  return frame(ctx, toolStyle, status, segs, tail)
+}
+
+export const quietGroup = (calls: readonly ToolCallLike[], isActive: boolean, ctx: RenderCtx, places: PlacesLike, toolStyle: ToolStyle = 'chat'): RenderNode => {
+  const { Box } = ctx.el
+  const failed = calls.filter(c => c.isErrored)
+  const running = isActive && calls.some(c => c.isRunning)
+  const labelled = calls.map(c => callSegments(c, places, 'quiet'))
+  const kept = labelled.filter((s, i) => i === 0 || segsText(s) !== segsText(labelled[i - 1]!))
+  const segs: Seg[] = []
+  kept.forEach((s, i) => {
+    if (i > 0) segs.push({ text: ' · ', kind: 'plain' })
+    segs.push(...s)
+  })
+  const row = frame(ctx, toolStyle, statusOf(ctx, failed.length > 0, running, false), segs)
+  const failures = failed.flatMap(c => {
+    const f = failureLine(c.output)
+    return f === null ? [] : [failureRow(f, ctx, toolStyle)]
+  })
+  const results = calls.flatMap(c => {
+    const command = isShellTool(c.tool) ? one(c.input, 'command') : undefined
+    if (command === undefined || c.isErrored || c.output === undefined || isReadOnlyCommand(command)) return []
+    const r = quietShellResult(c.output, ctx)
+    return r === null ? [] : [r]
+  })
+  if (failures.length === 0 && results.length === 0) return row
+  return (
+    <Box flexDirection="column">
+      {row}
+      {failures}
+      {results}
     </Box>
   )
 }

@@ -347,16 +347,121 @@ const gitReadOnly = (sub: string, args: string[]): boolean => {
   return false
 }
 
+export const segmentWords = (text: string): string[] => scanSegment(text).words
+
+const LOOP_LEAD = new Set(['do', 'then', 'else', 'elif', 'if', 'while', 'until', '!'])
+
+const LOOP_CLOSE = new Set(['done', 'fi', 'esac', '}'])
+
+export const stripLoopWords = (words: string[]): string[] => {
+  let i = 0
+  while (i < words.length && LOOP_LEAD.has(words[i]!)) i++
+  return words.slice(i)
+}
+
+export const isLoopHeader = (words: string[]): boolean => {
+  const w = stripLoopWords(words)
+  return w[0] === 'for' || w[0] === 'select' || (w.length === 0 && words.length > 0)
+}
+
+const loopCloseOk = (w: string[]): boolean =>
+  w.length === 1 || (w.length === 3 && w[1] === '<' && /^[\w./~-]+$/.test(w[2]!))
+
+const ghApiReadOnly = (args: string[]): boolean => {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!
+    if (!a.startsWith('-')) continue
+    if (a === '--paginate' || a === '--slurp' || a === '-i' || a === '--include' || a === '--silent') continue
+    if (a === '--jq' || a === '-q' || a === '--hostname' || a === '--cache') {
+      i++
+      continue
+    }
+    if (/^--(?:jq|hostname|cache)=/.test(a)) continue
+    if (a === '-H' || a === '--header') {
+      if (!/^Accept:/i.test(args[i + 1] ?? '')) return false
+      i++
+      continue
+    }
+    if (/^--header=Accept:/i.test(a)) continue
+    if (a === '-X' || a === '--method') {
+      if (args[i + 1] !== 'GET') return false
+      i++
+      continue
+    }
+    if (a === '-XGET' || a === '--method=GET') continue
+    return false
+  }
+  return true
+}
+
+const ghReadOnly = (args: string[]): boolean => {
+  const pos: string[] = []
+  let areaAt = -1
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!
+    if (a === '-R' || a === '--repo' || a === '--hostname') i++
+    else if (!a.startsWith('-')) {
+      if (areaAt < 0) areaAt = i
+      pos.push(a)
+    }
+  }
+  const [area, action] = pos
+  if (area === 'search') return true
+  if (area === 'api') return ghApiReadOnly(args.slice(areaAt + 1))
+  if (area === 'pr' || area === 'issue' || area === 'run' || area === 'release' || area === 'repo') {
+    return action !== undefined && ['view', 'list', 'status', 'diff', 'checks'].includes(action)
+  }
+  return false
+}
+
+const PURE_READ = new Set(['cat', 'head', 'tail', 'grep', 'egrep', 'fgrep', 'ls', 'wc', 'echo', 'printf', 'stat', 'file', 'du', 'basename', 'dirname', 'pwd', 'realpath', 'readlink'])
+
+const dollarOutsideSingle = (text: string): boolean => {
+  let quote = ''
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!
+    if (quote === "'") {
+      if (c === "'") quote = ''
+    } else if (c === '\\') {
+      if (text[i + 1] === '$') return true
+      i++
+    } else if (c === '$') return true
+    else if (quote === '"') {
+      if (c === '"') quote = ''
+    } else if (c === "'" || c === '"') quote = c
+  }
+  return false
+}
+
+const VAR_REF = /\$[A-Za-z_{0-9@*#?!-]/
+
+const forHeaderOk = (words: string[]): boolean => {
+  const w = stripLoopWords(words)
+  if (w[0] !== 'for' && w[0] !== 'select') return true
+  const at = w.indexOf('in')
+  return at < 0 || !w.slice(at + 1).some(x => x.startsWith('-'))
+}
+
 const segmentReadOnly = (seg: ShellSegment): boolean => {
   const scan = scanSegment(seg.text)
   if (scan.writes) return false
   for (const inner of substitutions(seg.text)) if (!isReadOnlyCommand(inner)) return false
+  const lead = stripLoopWords(scan.words)
+  if (isLoopHeader(scan.words)) return forHeaderOk(scan.words)
+  if (lead.length > 0 && LOOP_CLOSE.has(lead[0]!)) return loopCloseOk(lead)
+  if (lead.length !== scan.words.length) {
+    const rest = seg.text.replace(/^\s*(?:(?:do|then|else|elif|if|while|until|!)\s+)+/, '')
+    return rest !== seg.text && segmentReadOnly({ ...seg, text: rest })
+  }
   const hi = headIndex(scan.words)
   if (scan.words.slice(0, hi).some(w => /^[A-Za-z_]\w*=/.test(w))) return false
   const head = scan.words[hi]
   if (head === undefined) return scan.words.length > 0 && !scan.writes
   const name = baseName(head)
   const args = scan.words.slice(hi + 1)
+  if (name === 'jq' || name === 'yq' || name === 'awk' || name === 'gawk') {
+    if (dollarOutsideSingle(seg.text)) return false
+  } else if (!PURE_READ.has(name) && args.some(a => VAR_REF.test(a))) return false
   if (name === 'xxd' && args.filter(a => !a.startsWith('-')).length > 1) return false
   if (READ_ONLY.has(name)) {
     const exec = ARG_EXEC[name]
@@ -375,6 +480,7 @@ const segmentReadOnly = (seg: ShellSegment): boolean => {
     const { sub, args: gargs } = gitParts(scan.words, hi)
     return gitReadOnly(sub, gargs)
   }
+  if (name === 'gh') return ghReadOnly(args)
   if (name === 'kubectl') {
     const sub = args.find(a => !a.startsWith('-') && !/^(?:prod|production)/.test(a))
     return sub !== undefined && KUBECTL_READ.has(sub)

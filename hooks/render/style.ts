@@ -1,4 +1,4 @@
-import type { RenderCtx } from '../contracts'
+import { styleOf, type RenderCtx } from '../contracts'
 
 export type Base = {
   bold?: boolean
@@ -34,3 +34,15 @@ export const resolveColorToken = (ctx: RenderCtx, token: string | null | undefin
   if (typeof named === 'string') return named
   return token.startsWith('#') ? token : undefined
 }
+
+export type NoteCtx = RenderCtx & { notes?: ReadonlyMap<string, number> }
+
+export const copyEnabled = (ctx: RenderCtx): boolean => styleOf(ctx).copyButtons && !ctx.isStreaming
+
+const SUPERSCRIPT = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹']
+
+export const superscript = (n: number): string =>
+  String(n)
+    .split('')
+    .map(d => SUPERSCRIPT[Number(d)] ?? d)
+    .join('')
