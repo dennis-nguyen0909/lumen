@@ -8,7 +8,7 @@ import { borderProps, mutedProps, tint } from './style'
 const shortPath = (file: string, max: number): string => (file.length <= max ? file : `…${file.slice(file.length - max + 1)}`)
 
 const fileHref = (file: string, line?: number): string | null =>
-  file.startsWith('/') ? `file://${file}${line ? `#L${line}` : ''}` : null
+  /^\/[^\s\u0000-\u001f\u007f:?#]*$/.test(file) && !file.split('/').includes('..') ? `file://${encodeURI(file)}${line ? `#L${line}` : ''}` : null
 
 export const dangerRow = (dangers: readonly Danger[], ctx: RenderCtx): RenderNode => {
   const { Text } = ctx.el
