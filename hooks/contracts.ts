@@ -3,6 +3,7 @@ import type { EngineInterface, RenderNode } from 'claude-code'
 export type Rgb = string
 
 export type ThemeTokens = {
+  background: Rgb
   accent: Rgb
   text: Rgb
   muted: Rgb
@@ -73,6 +74,7 @@ export type RenderCtx = {
   folded: ReadonlySet<string>
   onToggleFold: (key: string) => void
   onCopy: (text: string) => void
+  drawDiagram: (lang: string, source: string, columns: number) => DiagramResult
 }
 
 export type Render<T> = (node: T, ctx: RenderCtx) => RenderNode
