@@ -3,7 +3,7 @@ import { renderMermaidAscii } from '../vendor/mermaid-text.js'
 import { detectKind, stripPreamble, summarize } from './meta'
 import { paint } from './paint'
 import { cellWidth, fail, maxWidth } from './text'
-import { chartWidth, renderChart } from './xychart'
+import { chartWidth, labelBars, renderChart, unquoteCategories } from './xychart'
 
 const PAD = '﷐'
 const MAX_SOURCE = 8000
@@ -35,9 +35,10 @@ const tidy = (art: string): string =>
     .replace(/^\n+|\s+$/g, '')
 
 const draw = (source: string, kind: string, columns: number): string => {
-  const text = pad(stripPreamble(source)).replace(/(-->|-\.->|==>|---|-\.-|===)[ \t]+\|/g, '$1|')
+  const text = pad(kind === 'xychart' ? unquoteCategories(stripPreamble(source)) : stripPreamble(source)).replace(/(-->|-\.->|==>|---|-\.-|===)[ \t]+\|/g, '$1|')
   const render = (t: string) => renderMermaidAscii(t, { useAscii: false, colorMode: 'none', paddingX: 3, paddingY: 1 })
-  return tidy(kind === 'xychart' ? renderChart(text, chartWidth(columns), render) : render(text))
+  if (kind !== 'xychart') return tidy(render(text))
+  return tidy(labelBars(renderChart(text, chartWidth(columns, text), render), text))
 }
 
 export const drawMermaid = (source: string, columns: number): DiagramResult => {

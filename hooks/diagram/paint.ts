@@ -13,13 +13,13 @@ export const paint = (lines: readonly string[]): (Rgb | null)[][] => {
   const rects: Rect[] = []
   grid.forEach((row, r) =>
     row.forEach((ch, c) => {
-      if (!/[┌╭]/.test(ch)) return
+      if (!/[┌╭(]/.test(ch)) return
       let c2 = c + 1
       while (/[─┬┴┼▲▼]/.test(at(r, c2))) c2++
-      if (c2 === c + 1 || !/[┐╮]/.test(at(r, c2))) return
+      if (c2 === c + 1 || !/[┐╮)]/.test(at(r, c2))) return
       let r2 = r + 1
       while (/[│├┤┼►◄]/.test(at(r2, c))) r2++
-      if (/[└╰]/.test(at(r2, c)) && /[┘╯]/.test(at(r2, c2))) rects.push({ r, c, r2, c2 })
+      if (/[└╰(]/.test(at(r2, c)) && /[┘╯)]/.test(at(r2, c2))) rects.push({ r, c, r2, c2 })
     }),
   )
   const inside = (a: Rect, b: Rect) => a !== b && b.r > a.r && b.r2 < a.r2 && b.c > a.c && b.c2 < a.c2
@@ -30,16 +30,26 @@ export const paint = (lines: readonly string[]): (Rgb | null)[][] => {
     for (let y = r; y <= r2; y++) for (let x = c; x <= c2; x++) if (at(y, x).trim()) colors[y]![x] = series(hues.get(label)!)
   }
   const starts = [...new Set(grid.flatMap(row => row.flatMap((ch, c) => (ch === '█' && row[c - 1] !== '█' ? [c] : []))))].sort((a, b) => a - b)
-  grid.forEach((row, r) =>
+  const ticks = [...grid].reverse().find(row => row.includes('┬'))?.filter(ch => ch === '┬').length ?? 0
+  const tops = starts.map(x => grid.findIndex(row => row[x] === '█'))
+  const single = starts.length > 1 && starts.length <= ticks
+  const barColor = (i: number): Rgb => (single ? (tops[i] === Math.min(...tops) ? 'accent' : series(0)) : series(i))
+  grid.forEach((row, r) => {
+    const axis = /^(\s*)(-?[\d.,]+[kMG%]?)\s*[┤┼]/.exec(row.join(''))
+    if (axis) {
+      const from = Array.from(axis[1]!).length
+      const len = Array.from(axis[2]!).length
+      for (let x = from; x < from + len; x++) colors[r]![x] = 'number'
+    }
     row.forEach((ch, c) => {
       if (colors[r]![c] !== null) return
       if (ch === '█') {
         let s = c
         while (row[s - 1] === '█') s--
-        colors[r]![c] = series(starts.indexOf(s))
+        colors[r]![c] = barColor(starts.indexOf(s))
       } else if (ch === '·' || LINE.test(ch)) colors[r]![c] = 'muted'
       else if (ARROW.test(ch)) colors[r]![c] = 'accent'
-    }),
-  )
+    })
+  })
   return colors
 }

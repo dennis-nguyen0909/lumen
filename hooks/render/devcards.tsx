@@ -94,7 +94,7 @@ export const httpCard = (res: HttpResponse, ctx: RenderCtx): RenderNode => {
   )
 }
 
-export const turnFooter = (word: string, duration: string, summary: string, ctx: RenderCtx): RenderNode => {
+export const turnFooter = (word: string, duration: string, summary: string, ctx: RenderCtx, clock?: RenderNode): RenderNode => {
   const { Text } = ctx.el
   const t = ctx.theme.tokens
   return (
@@ -102,6 +102,7 @@ export const turnFooter = (word: string, duration: string, summary: string, ctx:
       <Text {...tint(ctx, t.accent)}>✻ </Text>
       <Text {...mutedProps(ctx)}>{word} for </Text>
       <Text {...tint(ctx, t.number)}>{duration}</Text>
+      {clock ?? ''}
       {summary ? <Text {...mutedProps(ctx)}> · {summary}</Text> : ''}
     </Text>
   )

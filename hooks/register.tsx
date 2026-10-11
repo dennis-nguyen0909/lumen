@@ -3,7 +3,7 @@ import type { EngineInterface, Register, RenderElement, RenderNode, RenderSurfac
 
 import type { Block, RenderCtx, RenderStyle } from './contracts'
 import { DEFAULT_STYLE } from './contracts'
-import { compactTokens, contextAlerts, dangerOf, detectTerminal, errorHeadline, exportHtml, formatDuration, limitLabel, meter, parseBranchStatus, parseHttpResponse, parseStackTrace, parseTestOutput, quietSummary, removeBookmark, resetCountdown, searchTranscript, setupReport, stripAnsi, summarizeTurn, toggleBookmark } from './dev'
+import { clockText, endedAt, matchNote, promptKey, sentAt, withRecord, compactTokens, contextAlerts, dangerOf, detectTerminal, errorHeadline, exportHtml, formatDuration, limitLabel, meter, parseBranchStatus, parseHttpResponse, parseStackTrace, parseTestOutput, quietSummary, removeBookmark, resetCountdown, searchTranscript, setupReport, stripAnsi, summarizeTurn, toggleBookmark } from './dev'
 import type { Bookmark, BranchStatus, TermEnv, TestSummary } from './dev'
 import { drawDiagram, drawGraphic } from './diagram'
 import { DEMO, HELP, HINT } from './help'
@@ -14,8 +14,9 @@ import type { OutlineFile, OutlineTurn } from './render/devcards'
 import { renderLinear } from './render/linear'
 import { searchPane } from './render/searchPane'
 import { editDiffCard, quietRow, writeCard } from './render/toolrows'
-import { promptBubble, toolCallRow, toolGroupRow } from './render/toolgroup'
-import type { PromptStyle } from './render/toolgroup'
+import { toolCallRow, toolGroupRow } from './render/toolgroup'
+import { clockSuffix, promptBubble } from './render/prompt'
+import type { PromptStyle } from './render/prompt'
 import { PRESETS, PRESET_NAMES, resolveTheme } from './theme'
 import type { ResolvedTheme } from './theme'
 
@@ -28,6 +29,8 @@ const git = atom({ plugin: 'lumen', key: 'git' } as const, null as BranchStatus 
 const files = atom({ plugin: 'lumen', key: 'files' } as const, [] as OutlineFile[])
 const searchQuery = atom({ plugin: 'lumen', key: 'searchQuery' } as const, '')
 const bookmarks = atom({ plugin: 'lumen', key: 'bookmarks' } as const, [] as Bookmark[])
+const sent = atom({ plugin: 'lumen', key: 'sent' } as const, [] as { text: string; at: number }[])
+const turnEnds = atom({ plugin: 'lumen', key: 'turnEnds' } as const, [] as { durationMs: number; at: number }[])
 const turnNotes = atom({ plugin: 'lumen', key: 'turnNotes' } as const, [] as { durationMs: number; summary: string }[])
 
 type TurnAcc = { edits: Map<string, { added: number; removed: number }>; commands: { command: string; isError: boolean }[]; tests: TestSummary | null; costAtStart: number | null }
@@ -88,6 +91,7 @@ let isLinear = false
 let graphicsOn = true
 let places = { cwd: '', home: '' }
 let renderStyle: RenderStyle = DEFAULT_STYLE
+let clockMode: 'off' | '24h' | '12h' = 'off'
 const expandedCalls = new Set<string>()
 
 const markExpanded = (id: string) => {
@@ -174,6 +178,15 @@ const refreshGit = async ($: EngineInterface) => {
   await update($, git, () => status)
 }
 
+async function firstDrawn($: EngineInterface, id: string): Promise<number> {
+  const ref = { plugin: 'lumen', key: 'drawn', id } as const
+  const { value } = await $.state.get(ref)
+  if (value !== undefined) return value
+  const now = await $.clock.now()
+  $.clock.after(0, () => void $.state.set(ref, now, { ifVersion: 0 }))
+  return now
+}
+
 async function termEnv($: EngineInterface): Promise<TermEnv> {
   const env: Record<string, string | undefined> = {
     TERM: await $.env.get('TERM'),
@@ -236,6 +249,7 @@ export const register: Register = async (on, options) => {
   if (options.enabled === false) return
   isLinear = options.linear === true
   graphicsOn = options.graphics !== 'text'
+  clockMode = pick(options.clock, ['off', '24h', '12h'] as const, 'off')
   renderStyle = {
     headingStyle: pick(options.headingStyle, ['banner', 'bold', 'underline', 'uppercase'] as const, 'banner'),
     tableStyle: pick(options.tableStyle, ['box', 'rules', 'grid', 'minimal'] as const, 'box'),
@@ -343,6 +357,10 @@ export const register: Register = async (on, options) => {
   on('prompt.submit', async ($, e, next) => {
     if (e.origin.kind === 'composer' || e.origin.kind === 'bridge') {
       turnStart = await $.clock.now()
+      if (clockMode !== 'off') {
+        const at = turnStart
+        await update($, sent, list => withRecord(list, { text: promptKey(e.text), at }))
+      }
       acc = { edits: new Map(), commands: [], tests: null, costAtStart: (await $.session.usage()).cost?.usd ?? null }
     }
     if (!options.diagramHints || (e.origin.kind !== 'composer' && e.origin.kind !== 'bridge')) return next(e)
@@ -385,6 +403,10 @@ export const register: Register = async (on, options) => {
       durationMs: 0,
     })
     await update($, turnNotes, list => [...list, { durationMs: e.durationMs, summary }].slice(-100))
+    if (clockMode !== 'off') {
+      const at = await $.clock.now()
+      await update($, turnEnds, list => withRecord(list, { durationMs: e.durationMs, at }))
+    }
     if (e.durationMs >= 60000 && turnStart > 0) $.ui.toast(`lumen: turn finished in ${formatDuration(e.durationMs)}`)
     if (acc.edits.size > 0 || acc.commands.length > 0) void refreshGit($)
     return next(e)
@@ -434,9 +456,15 @@ export const register: Register = async (on, options) => {
     const style = String(options.promptStyle ?? 'bubble') as PromptStyle
     const kind = e.props.origin.kind
     const own = (kind === 'composer' || kind === 'bridge') && !e.props.from && !e.props.task
-    if (style === 'off' || isLinear || e.props.isExpanded || !own || e.props.text.trim() === '') return next(e)
+    if (isLinear || e.props.isExpanded || !own || e.props.text.trim() === '') return next(e)
+    let time: string | undefined
+    if (clockMode !== 'off') {
+      const at = sentAt(await read($, sent), e.props.text, await firstDrawn($, e.requestId))
+      if (at !== undefined) time = clockText(at, await $.clock.now(), clockMode)
+    }
+    if (style === 'off') return time === undefined ? next(e) : next({ ...e, props: { ...e.props, text: `[${time}] ${e.props.text}` } })
     const ctx = await ctxFor($, e)
-    return asElement(promptBubble(e.props.text, style, ctx), ctx)
+    return asElement(promptBubble(e.props.text, style, ctx, time), ctx)
   }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
@@ -501,9 +529,14 @@ export const register: Register = async (on, options) => {
 
   on('ui.render', { component: 'TurnDuration' }, async ($, e, next) => {
     const notes = await read($, turnNotes)
-    const note = [...notes].reverse().find(n => n.durationMs === e.props.durationMs)
+    const summary = matchNote(notes.map(n => ({ durationMs: n.durationMs, text: n.summary })), e.props.durationMs) ?? ''
+    let time: string | undefined
+    if (clockMode !== 'off') {
+      const at = endedAt(await read($, turnEnds), e.props.durationMs, await firstDrawn($, e.requestId))
+      if (at !== undefined) time = clockText(at, await $.clock.now(), clockMode)
+    }
     const ctx = await ctxFor($, e)
-    return asElement(turnFooter(e.props.word, formatDuration(e.props.durationMs), note?.summary ?? '', ctx), ctx)
+    return asElement(turnFooter(e.props.word, formatDuration(e.props.durationMs), summary, ctx, time ? clockSuffix(time, ctx) : undefined), ctx)
   }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {

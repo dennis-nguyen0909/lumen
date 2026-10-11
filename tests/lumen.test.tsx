@@ -199,3 +199,16 @@ test('ctrl+o expanded group gives its calls back to the engine', async ($, on) =
   expect(await ui.find({ type: 'Text', text: /engine row/ })).toBeDefined()
   await ui.unmount()
 })
+
+test('clock stamps the turn footer', { options: { clock: '24h' } }, async ($, on) => {
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200000 }, rateLimits: [] } }))
+  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'TurnDuration', props: { word: 'Baked', durationMs: 5000 } })
+  expect(await ui.find({ type: 'Text', text: /5s/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('chevron prompt style', { options: { promptStyle: 'chevron' } }, async $ => {
+  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'UserMessage', props: { text: 'hello', origin: { kind: 'composer' }, isExpanded: false } as never })
+  expect(await ui.find({ type: 'Text', text: /›/ })).toBeDefined()
+  await ui.unmount()
+})

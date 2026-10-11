@@ -25,6 +25,9 @@ declare module 'claude-code' {
       turnNotes: LumenTurnNote[]
       searchQuery: string
       bookmarks: LumenBookmark[]
+      sent: { text: string; at: number }[]
+      turnEnds: { durationMs: number; at: number }[]
+      drawn: StateFamily<number>
     }
   }
 }

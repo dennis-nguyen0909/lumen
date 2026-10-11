@@ -1,5 +1,6 @@
 import type { RenderNode } from 'claude-code'
-import type { Block, DiagramResult, Elements, GraphicResult, RenderCtx } from '../contracts'
+import { type Block, type DiagramResult, type Elements, type GraphicResult, type RenderCtx, styleOf } from '../contracts'
+import { asciify } from '../diagram/ascii'
 import { graphicAxis } from '../diagram/graphic'
 import { mutedProps, resolveColorToken, tint } from './style'
 import { strWidth } from './width'
@@ -137,18 +138,13 @@ export const renderDiagram = (node: CodeBlock, ctx: RenderCtx, path: string, dra
   const { Box, Text, Code } = ctx.el
   const lang = node.lang ?? 'mermaid'
   const key = `${ctx.messageId}:diagram:${path}`
-  if (node.isOpen) {
-    return (
-      <Box flexDirection="column">
-        <Text {...mutedProps(ctx)}>drawing…</Text>
-        <Code language={lang} source={node.value} />
-      </Box>
-    )
-  }
+  const plain = !styleOf(ctx).mermaid && lang.toLowerCase() !== 'chart' && lang.toLowerCase() !== 'sparkline'
+  if (node.isOpen || plain) return <Code language={lang} source={node.value} />
   const graphic = safeGraphic(ctx, lang, node.value)
   const graphicNode = graphic ? renderGraphic(graphic, node, ctx, path, key) : null
   if (graphicNode) return graphicNode
-  const result = drawn ?? safeDraw(ctx, lang, node.value)
+  const drawnResult = drawn ?? safeDraw(ctx, lang, node.value)
+  const result = styleOf(ctx).mermaidAscii && drawnResult.ok ? { ...drawnResult, lines: asciify(drawnResult.lines) } : drawnResult
   if (!result.ok) {
     return (
       <Box flexDirection="column">

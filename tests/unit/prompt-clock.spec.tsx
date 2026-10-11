@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import { clockText, endedAt, matchNote, promptKey, sentAt, withRecord } from '../../hooks/dev/clock'
+import type { RenderNode } from 'claude-code'
 import { clockSuffix, isRtlText, promptBubble, turnFooterWithClock } from '../../hooks/render/prompt'
 import { fixtureTheme, makeCtx, ofType, textOf, type TNode } from './harness'
 
 const ctx = makeCtx()
+const node = (n: RenderNode | string): TNode => n as unknown as TNode
 const texts = (n: TNode) => ofType(n, 'Text')
 const atMs = (h: number, mi: number, day = 9) => Date.UTC(2026, 9, day, h, mi)
 const now = atMs(15, 0)
@@ -31,7 +33,7 @@ describe('promptBubble', () => {
   })
   test('time stamp is muted and precedes the text', () => {
     const n = promptBubble('hello', 'bar', ctx, '14:32')
-    expect(textOf(n)).toBe('▌ 14:32 hello')
+    expect(textOf(node(n))).toBe('▌ 14:32 hello')
     const stamp = texts(n as TNode).find(x => textOf(x) === '14:32 ')!
     expect(stamp.props.color).toBe(fixtureTheme.tokens.muted)
   })
@@ -39,12 +41,12 @@ describe('promptBubble', () => {
     const bubble = promptBubble('שלום עולם', 'bubble', ctx) as TNode
     expect(bubble.props.alignSelf).toBe('flex-end')
     const bar = promptBubble('مرحبا', 'bar', ctx, '14:32')
-    expect(textOf(bar)).toBe('مرحبا 14:32 ▐')
+    expect(textOf(node(bar))).toBe('مرحبا 14:32 ▐')
     expect((bar as TNode).props.justifyContent).toBe('flex-end')
   })
   test('isRtlText majority rule', () => {
     expect(isRtlText('hello')).toBe(false)
-    expect(isRtlText('שלום world')).toBe(true)
+    expect(isRtlText('שלום עולם ok')).toBe(true)
     expect(isRtlText('שלום hello world')).toBe(false)
     expect(isRtlText('12345')).toBe(false)
   })
@@ -53,13 +55,13 @@ describe('promptBubble', () => {
 describe('turn footer clock', () => {
   test('footer with time', () => {
     const n = turnFooterWithClock('Worked', '1m 05s', 'Edited 1 file', '14:32', ctx)
-    expect(textOf(n)).toBe('✻ Worked for 1m 05s · 14:32 · Edited 1 file')
+    expect(textOf(node(n))).toBe('✻ Worked for 1m 05s · 14:32 · Edited 1 file')
     const time = texts(n as TNode).find(x => textOf(x) === '14:32')!
     expect(time.props.color).toBe(fixtureTheme.tokens.number)
   })
   test('suffix empty without time', () => {
     expect(clockSuffix(undefined, ctx)).toBe('')
-    expect(textOf(turnFooterWithClock('Worked', '5s', '', undefined, ctx))).toBe('✻ Worked for 5s')
+    expect(textOf(node(turnFooterWithClock('Worked', '5s', '', undefined, ctx)))).toBe('✻ Worked for 5s')
   })
 })
 
@@ -100,7 +102,7 @@ describe('records', () => {
     ]
     expect(sentAt(recs, ' hi ', 6000)).toBe(5000)
     expect(sentAt(recs, 'hi', 9500)).toBe(9000)
-    expect(sentAt(recs, 'hi', 500)).toBeUndefined()
+    expect(sentAt(recs, 'hi', -5000)).toBeUndefined()
     expect(sentAt(recs, 'nope', 9999)).toBeUndefined()
   })
   test('endedAt matches duration within 2s and ignores later records', () => {

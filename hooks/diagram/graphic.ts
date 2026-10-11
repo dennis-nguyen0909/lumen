@@ -1,4 +1,5 @@
 import type { GraphicResult } from '../contracts'
+import { lru } from './cache'
 import { detectKind, stripPreamble } from './meta'
 import { items, nums, parse } from './quick'
 import { bodyLines, clip } from './text'
@@ -454,7 +455,7 @@ export const isGraphicLang = (lang: string | null): boolean => {
   return l === 'mermaid' || l === 'pie' || l === 'xychart' || l === 'chart' || l === 'sparkline'
 }
 
-export const drawGraphic = (lang: string, source: string, columns: number, surface: GraphicSurface, palette: GraphicPalette): GraphicResult | null => {
+const drawGraphicUncached = (lang: string, source: string, columns: number, surface: GraphicSurface, palette: GraphicPalette): GraphicResult | null => {
   try {
     if (palette.series.length === 0 || columns < 1) return null
     const l = lang.trim().toLowerCase()
@@ -471,4 +472,17 @@ export const drawGraphic = (lang: string, source: string, columns: number, surfa
   } catch {
     return null
   }
+}
+
+const graphicCache = lru<GraphicResult | null>()
+
+export const clearGraphicCache = (): void => graphicCache.clear()
+
+export const drawGraphic = (lang: string, source: string, columns: number, surface: GraphicSurface, palette: GraphicPalette): GraphicResult | null => {
+  const key = [lang, columns, surface, palette.series.join(','), palette.muted, palette.text, palette.background, source].join('\u0000')
+  const hit = graphicCache.get(key)
+  if (hit !== undefined) return hit
+  const result = drawGraphicUncached(lang, source, columns, surface, palette)
+  graphicCache.set(key, result)
+  return result
 }
