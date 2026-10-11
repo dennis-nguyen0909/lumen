@@ -77,7 +77,32 @@ export type RenderCtx = {
   drawDiagram: (lang: string, source: string, columns: number) => DiagramResult
   drawGraphic?: (lang: string, source: string, columns: number) => GraphicResult | null
   isLinear?: boolean
+  style?: RenderStyle
 }
+
+export type RenderStyle = {
+  headingStyle: 'banner' | 'bold' | 'underline' | 'uppercase'
+  tableStyle: 'box' | 'rules' | 'grid' | 'minimal'
+  taskStyle: 'checks' | 'ticks' | 'box' | 'progress'
+  highlightNumbers: boolean
+  highlightPaths: boolean
+  copyButtons: boolean
+  mermaid: boolean
+  mermaidAscii: boolean
+}
+
+export const DEFAULT_STYLE: RenderStyle = {
+  headingStyle: 'banner',
+  tableStyle: 'box',
+  taskStyle: 'checks',
+  highlightNumbers: true,
+  highlightPaths: true,
+  copyButtons: true,
+  mermaid: true,
+  mermaidAscii: false,
+}
+
+export const styleOf = (ctx: { style?: RenderStyle }): RenderStyle => ctx.style ?? DEFAULT_STYLE
 
 export type Render<T> = (node: T, ctx: RenderCtx) => RenderNode
 
