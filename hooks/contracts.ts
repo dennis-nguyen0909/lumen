@@ -75,6 +75,8 @@ export type RenderCtx = {
   onToggleFold: (key: string) => void
   onCopy: (text: string) => void
   drawDiagram: (lang: string, source: string, columns: number) => DiagramResult
+  drawGraphic?: (lang: string, source: string, columns: number) => GraphicResult | null
+  isLinear?: boolean
 }
 
 export type Render<T> = (node: T, ctx: RenderCtx) => RenderNode
@@ -82,3 +84,7 @@ export type Render<T> = (node: T, ctx: RenderCtx) => RenderNode
 export type DiagramResult =
   | { ok: true; kind: string; lines: string[]; colors: (Rgb | null)[][] | null; alt: string }
   | { ok: false; kind: string; reason: string }
+
+export type GraphicResult =
+  | { kind: 'raster'; columns: number; rows: number; cells: string; legend: { label: string; color: Rgb }[]; title: string | null; alt: string }
+  | { kind: 'svg'; source: string; width: number; height: number; alt: string }
