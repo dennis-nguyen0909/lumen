@@ -10,6 +10,8 @@ export type LumenFile = { file: string; added: number; removed: number }
 
 export type LumenTurnNote = { durationMs: number; summary: string }
 
+export type LumenBookmark = { id: string; turn: number; messageIndex: number; label: string; createdAt: number }
+
 declare module 'claude-code' {
   interface EngineInterface {
     lumen: Lumen
@@ -21,6 +23,8 @@ declare module 'claude-code' {
       git: LumenBranchStatus | null
       files: LumenFile[]
       turnNotes: LumenTurnNote[]
+      searchQuery: string
+      bookmarks: LumenBookmark[]
     }
   }
 }

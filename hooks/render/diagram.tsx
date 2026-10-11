@@ -1,5 +1,6 @@
 import type { RenderNode } from 'claude-code'
-import type { Block, DiagramResult, RenderCtx } from '../contracts'
+import type { Block, DiagramResult, Elements, GraphicResult, RenderCtx } from '../contracts'
+import { graphicAxis } from '../diagram/graphic'
 import { mutedProps, resolveColorToken, tint } from './style'
 import { strWidth } from './width'
 
@@ -22,6 +23,7 @@ const DIAGRAM_LANGS = new Set([
   'timeline',
   'mindmap',
   'gitgraph',
+  'sparkline',
 ])
 
 export const isDiagramLang = (lang: string | null): boolean => lang !== null && DIAGRAM_LANGS.has(lang.toLowerCase())
@@ -64,6 +66,55 @@ const buttons = (ctx: RenderCtx, key: string, source: string, art: string): Rend
   )
 }
 
+const safeGraphic = (ctx: RenderCtx, lang: string, source: string): GraphicResult | null => {
+  if (ctx.isLinear || !ctx.drawGraphic) return null
+  try {
+    return ctx.drawGraphic(lang, source, ctx.columns)
+  } catch {
+    return null
+  }
+}
+
+const renderGraphic = (result: GraphicResult, node: CodeBlock, ctx: RenderCtx, path: string, key: string): RenderNode | null => {
+  const copy = (Button: Elements['Button']) => (
+    <Button key={`${key}:source`} dimColor label="⧉ source" onPress={() => ctx.onCopy(node.value)} />
+  )
+  if (result.kind === 'raster' && ctx.surface === 'terminal') {
+    const { Box, Text, Button, Raster } = ctx.el as Extract<Elements, { Raster: unknown }>
+    const axis = graphicAxis(result)
+    return (
+      <Box flexDirection="column">
+        <Box flexDirection="row" columnGap={2}>
+          {result.title ? <Text bold>{result.title}</Text> : <Text {...mutedProps(ctx)}>{node.lang ?? 'chart'}</Text>}
+          {copy(Button)}
+        </Box>
+        <Raster key={`${ctx.messageId}:raster:${path}`} columns={result.columns} rows={result.rows} cells={result.cells} />
+        {axis?.x ? <Text {...mutedProps(ctx)} wrap="truncate-end">{axis.x}</Text> : null}
+        {axis?.y ? <Text {...mutedProps(ctx)} wrap="truncate-end">{axis.y}</Text> : null}
+        {result.legend.length ? (
+          <Box flexDirection="row" columnGap={2} flexWrap="wrap">
+            {result.legend.map(entry => (
+              <Text>
+                <Text {...tint(ctx, entry.color)}>■</Text> {entry.label}
+              </Text>
+            ))}
+          </Box>
+        ) : null}
+      </Box>
+    )
+  }
+  if (result.kind === 'svg' && ctx.surface !== 'terminal') {
+    const { Box, Button, Svg } = ctx.el as Extract<Elements, { Svg: unknown }>
+    return (
+      <Box flexDirection="column">
+        <Svg source={result.source} alt={result.alt} width={result.width} height={result.height} />
+        {copy(Button)}
+      </Box>
+    )
+  }
+  return null
+}
+
 export const renderDiagram = (node: CodeBlock, ctx: RenderCtx, path: string, drawn?: DiagramResult): RenderNode => {
   const { Box, Text, Code } = ctx.el
   const lang = node.lang ?? 'mermaid'
@@ -76,6 +127,9 @@ export const renderDiagram = (node: CodeBlock, ctx: RenderCtx, path: string, dra
       </Box>
     )
   }
+  const graphic = safeGraphic(ctx, lang, node.value)
+  const graphicNode = graphic ? renderGraphic(graphic, node, ctx, path, key) : null
+  if (graphicNode) return graphicNode
   const result = drawn ?? safeDraw(ctx, lang, node.value)
   if (!result.ok) {
     return (

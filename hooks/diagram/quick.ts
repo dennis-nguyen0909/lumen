@@ -2,11 +2,11 @@ import type { DiagramResult } from '../contracts'
 import { bar, brailleLine, sparkline } from './charts'
 import { type Row, clip, fail, finish, padEnd, padStart, series, strWidth } from './text'
 
-type Spec = { type?: string; title?: string; data?: unknown; series?: unknown }
+export type Spec = { type?: string; title?: string; data?: unknown; series?: unknown }
 
-const nums = (text: string): number[] => (text.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
+export const nums = (text: string): number[] => (text.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
 
-const parse = (source: string): Spec => {
+export const parse = (source: string): Spec => {
   const text = source.trim()
   if (text.startsWith('{') || text.startsWith('[')) {
     const value: unknown = JSON.parse(text)
@@ -18,7 +18,7 @@ const parse = (source: string): Spec => {
   return { type: 'line', data: nums(text) }
 }
 
-const items = (data: unknown): { label: string; value: number }[] =>
+export const items = (data: unknown): { label: string; value: number }[] =>
   (Array.isArray(data) ? data : []).flatMap((d: unknown, i) =>
     typeof d === 'number' ? [{ label: String(i + 1), value: d }] : d && typeof d === 'object' && Number.isFinite(Number((d as { value?: unknown }).value)) ? [{ label: String((d as { label?: unknown }).label ?? i + 1), value: Number((d as { value: unknown }).value) }] : [],
   )

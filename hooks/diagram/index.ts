@@ -11,6 +11,8 @@ import { fail } from './text'
 
 export { bar, brailleLine, hbar, sparkline } from './charts'
 export { drawMermaid } from './mermaid'
+export { drawGraphic, graphicAxis, isGraphicLang } from './graphic'
+export type { GraphicAxis, GraphicPalette, GraphicSurface } from './graphic'
 
 type Drawer = (source: string, columns: number) => DiagramResult
 

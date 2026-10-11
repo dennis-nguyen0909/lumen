@@ -2,23 +2,29 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderElement, RenderNode, RenderSurface } from 'claude-code'
 
 import type { Block, RenderCtx } from './contracts'
-import { compactTokens, contextAlerts, dangerOf, errorHeadline, formatDuration, limitLabel, meter, parseBranchStatus, parseHttpResponse, parseStackTrace, parseTestOutput, resetCountdown, stripAnsi, summarizeTurn } from './dev'
-import type { BranchStatus, TestSummary } from './dev'
-import { drawDiagram } from './diagram'
+import { compactTokens, contextAlerts, dangerOf, detectTerminal, errorHeadline, exportHtml, formatDuration, limitLabel, meter, parseBranchStatus, parseHttpResponse, parseStackTrace, parseTestOutput, quietSummary, removeBookmark, resetCountdown, searchTranscript, setupReport, stripAnsi, summarizeTurn, toggleBookmark } from './dev'
+import type { Bookmark, BranchStatus, TermEnv, TestSummary } from './dev'
+import { drawDiagram, drawGraphic } from './diagram'
 import { DEMO, HELP, HINT } from './help'
 import { parse } from './parse'
 import { copyReplyButton, renderBlocks } from './render'
 import { band, dangerRow, httpCard, outline, stackCard, testCard, turnFooter } from './render/devcards'
 import type { OutlineFile, OutlineTurn } from './render/devcards'
+import { renderLinear } from './render/linear'
+import { searchPane } from './render/searchPane'
+import { editDiffCard, quietRow, writeCard } from './render/toolrows'
 import { PRESET_NAMES, resolveTheme } from './theme'
 import type { ResolvedTheme } from './theme'
 
 const PANE = 'lumen-outline'
+const SEARCH = 'lumen-search'
 
 const bandHidden = atom({ plugin: 'lumen', key: 'bandHidden' } as const, false)
 const expanded = atom({ plugin: 'lumen', key: 'expanded' } as const, [] as string[])
 const git = atom({ plugin: 'lumen', key: 'git' } as const, null as BranchStatus | null)
 const files = atom({ plugin: 'lumen', key: 'files' } as const, [] as OutlineFile[])
+const searchQuery = atom({ plugin: 'lumen', key: 'searchQuery' } as const, '')
+const bookmarks = atom({ plugin: 'lumen', key: 'bookmarks' } as const, [] as Bookmark[])
 const turnNotes = atom({ plugin: 'lumen', key: 'turnNotes' } as const, [] as { durationMs: number; summary: string }[])
 
 type TurnAcc = { edits: Map<string, { added: number; removed: number }>; commands: { command: string; isError: boolean }[]; tests: TestSummary | null; costAtStart: number | null }
@@ -75,6 +81,17 @@ let theme: ResolvedTheme = resolveTheme({ name: '', env: {} })
 let lastPercent = 0
 let turnStart = 0
 let acc: TurnAcc = { edits: new Map(), commands: [], tests: null, costAtStart: null }
+let isLinear = false
+let graphicsOn = true
+const callInputs = new Map<string, unknown>()
+
+const rememberInput = (id: string, input: unknown) => {
+  callInputs.delete(id)
+  callInputs.set(id, input)
+  if (callInputs.size > 300) callInputs.delete(callInputs.keys().next().value!)
+}
+
+const READ_TOOLS = new Set(['Read', 'Grep', 'Glob', 'Bash', 'WebFetch', 'WebSearch', 'LS'])
 
 
 async function loadTheme($: EngineInterface, name: string) {
@@ -106,6 +123,10 @@ const ctxFor = async ($: EngineInterface, e: { surface: RenderSurface; component
     onToggleFold: key => void update($, expanded, list => (list.includes(key) ? list.filter(k => k !== key) : [...list, key].slice(-500))),
     onCopy: text => void copy($, text, e.surface),
     drawDiagram,
+    drawGraphic: graphicsOn && !isLinear
+      ? (lang, source, cols) => drawGraphic(lang, source, cols, e.surface, { series: [...theme.tokens.series], muted: theme.tokens.muted, text: theme.tokens.text, background: theme.tokens.background })
+      : undefined,
+    isLinear,
   }
 }
 
@@ -113,6 +134,7 @@ const drawMarkdown = (text: string, ctx: RenderCtx, withCopy: boolean): RenderEl
   const blocks = parse(text)
   if (blocks.length === 0) return null
   const { Box } = ctx.el
+  if (ctx.isLinear) return asElement(renderLinear(blocks, ctx), ctx)
   const body = renderBlocks(blocks, ctx)
   if (!withCopy || blocks.length < 2) return asElement(body, ctx)
   return (
@@ -128,6 +150,35 @@ const refreshGit = async ($: EngineInterface) => {
   const ran = await $.process.run(['git', '-C', cwd, 'status', '--porcelain=v2', '--branch'], { timeoutMs: 3000 }).catch(() => null)
   const status = ran && ran.exitCode === 0 ? parseBranchStatus(ran.stdout) : null
   await update($, git, () => status)
+}
+
+async function termEnv($: EngineInterface): Promise<TermEnv> {
+  const env: Record<string, string | undefined> = {
+    TERM: await $.env.get('TERM'),
+    TERM_PROGRAM: await $.env.get('TERM_PROGRAM'),
+    TERM_PROGRAM_VERSION: await $.env.get('TERM_PROGRAM_VERSION'),
+    COLORTERM: await $.env.get('COLORTERM'),
+    NO_COLOR: await $.env.get('NO_COLOR'),
+    FORCE_COLOR: await $.env.get('FORCE_COLOR'),
+    TMUX: await $.env.get('TMUX'),
+    STY: await $.env.get('STY'),
+    KITTY_WINDOW_ID: await $.env.get('KITTY_WINDOW_ID'),
+    GHOSTTY_RESOURCES_DIR: await $.env.get('GHOSTTY_RESOURCES_DIR'),
+    WEZTERM_EXECUTABLE: await $.env.get('WEZTERM_EXECUTABLE'),
+    ITERM_SESSION_ID: await $.env.get('ITERM_SESSION_ID'),
+    WT_SESSION: await $.env.get('WT_SESSION'),
+    VTE_VERSION: await $.env.get('VTE_VERSION'),
+    KONSOLE_VERSION: await $.env.get('KONSOLE_VERSION'),
+    ALACRITTY_WINDOW_ID: await $.env.get('ALACRITTY_WINDOW_ID'),
+    SSH_CONNECTION: await $.env.get('SSH_CONNECTION'),
+    SSH_TTY: await $.env.get('SSH_TTY'),
+    LANG: await $.env.get('LANG'),
+    LC_ALL: await $.env.get('LC_ALL'),
+    CLAUDE_CODE_DISABLE_MOUSE: await $.env.get('CLAUDE_CODE_DISABLE_MOUSE'),
+    VSCODE_PID: await $.env.get('VSCODE_PID'),
+    WARP_IS_LOCAL_SHELL_SESSION: await $.env.get('WARP_IS_LOCAL_SHELL_SESSION'),
+  }
+  return Object.fromEntries(Object.entries(env).filter(([, v]) => v !== undefined)) as TermEnv
 }
 
 const lastReplies = async ($: EngineInterface) => (await $.session.messages()).filter(m => m.role === 'assistant' && m.text.trim() !== '')
@@ -161,6 +212,8 @@ export const register: Register = async (on, options) => {
   on('engine.create', async (_$, e, next) => ({ ...(await next(e)), lumen: { markdown: async () => undefined } }))
 
   if (options.enabled === false) return
+  isLinear = options.linear === true
+  graphicsOn = options.graphics !== 'text'
 
   lastPercent = 0
   turnStart = 0
@@ -180,6 +233,31 @@ export const register: Register = async (on, options) => {
     if (sub === 'outline') {
       await $.ui.open({ id: PANE, title: 'lumen · outline' })
       return { text: 'lumen: outline pane opened.' }
+    }
+    if (sub === 'search') {
+      const query = rest.join(' ')
+      if (query) await update($, searchQuery, () => query)
+      await $.ui.open({ id: SEARCH, title: 'lumen · search', focus: true })
+      return { text: query ? `lumen: searching for “${query}”.` : 'lumen: search pane opened.' }
+    }
+    if (sub === 'setup') {
+      const info = detectTerminal(await termEnv($))
+      return { text: setupReport(info, { theme: theme.name, band: options.band !== false, diagramHints: options.diagramHints !== false, graphics: String(options.graphics ?? 'auto'), toolOutput: String(options.toolOutput ?? 'full'), linear: isLinear }) }
+    }
+    if (sub === 'export') {
+      const now = new Date(await $.clock.now())
+      const stamp = now.toISOString().slice(0, 16).replace(/[:T]/g, '-')
+      const name = rest[0] ?? `lumen-session-${stamp}.html`
+      const target = name.startsWith('/') ? name : `${await $.session.cwd()}/${name}`
+      if (await $.fs.exists(target)) return { text: `lumen: ${name} exists; refusing to overwrite.` }
+      const t = theme.tokens
+      const html = exportHtml(await $.session.messages(), {
+        title: `Claude Code session · ${await $.session.cwd()}`,
+        generatedAt: now.toISOString(),
+        theme: { background: t.background, text: t.text, muted: t.muted, accent: t.accent, heading: t.heading, border: t.border, inlineCode: t.inlineCode, link: t.link, success: t.success, danger: t.danger, warning: t.warning, info: t.info },
+      })
+      await $.fs.write(target, html)
+      return { text: `lumen: exported this session to ${name} (${Math.round(html.length / 1024)} KB).` }
     }
     if (sub === 'band') {
       const hidden = await update($, bandHidden, v => !v)
@@ -241,6 +319,7 @@ export const register: Register = async (on, options) => {
   on('tool.call', async ($, e, next) => {
     const input = e as unknown as Record<string, unknown>
     const tool = String(e.tool)
+    if (typeof input.tool_use_id === 'string') rememberInput(input.tool_use_id, input)
     const ran = await next(e)
     if (ran.deny !== undefined) return ran
     const stats = editStats(tool, input)
@@ -308,7 +387,16 @@ export const register: Register = async (on, options) => {
   })
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
-    if (e.props.tool !== 'Bash' || e.props.isRunning === false) return next(e)
+    const tool = e.props.tool
+    const input = (e.props.input ?? {}) as Record<string, unknown>
+    if (options.diffCards !== false && !isLinear && typeof input.file_path === 'string' && (tool === 'Edit' || tool === 'Write') && !e.props.isErrored) {
+      const ctx = await ctxFor($, e)
+      const card = tool === 'Edit'
+        ? editDiffCard(input.file_path, String(input.old_string ?? ''), String(input.new_string ?? ''), ctx)
+        : writeCard(input.file_path, String(input.content ?? ''), ctx)
+      return asElement(card, ctx)
+    }
+    if (tool !== 'Bash' || e.props.isRunning === false) return next(e)
     const command = (e.props.input as { command?: unknown } | null)?.command
     const dangers = typeof command === 'string' ? dangerOf(command) : []
     if (dangers.length === 0) return next(e)
@@ -324,7 +412,21 @@ export const register: Register = async (on, options) => {
   })
 
   on('ui.render', { component: 'ToolResult' }, async ($, e, next) => {
-    if (e.props.tool !== 'Bash') return next(e)
+    const tool = e.props.tool
+    if (options.diffCards !== false && !isLinear && (tool === 'Edit' || tool === 'Write') && !e.props.isErrored) {
+      const input = (callInputs.get(e.props.tool_use_id) ?? {}) as Record<string, unknown>
+      const ctx = await ctxFor($, e)
+      return asElement(quietRow(`${tool === 'Edit' ? 'Edited' : 'Wrote'} ${typeof input.file_path === 'string' ? input.file_path : 'file'}`, ctx), ctx)
+    }
+    if (options.toolOutput === 'quiet' && READ_TOOLS.has(tool) && !e.props.isErrored) {
+      const lines = stripAnsi(outputText(e.props.output) || (Array.isArray(e.props.output) ? e.props.output.join('\n') : '')).split('\n').filter(l => l.trim() !== '').length
+      const summary = quietSummary(tool, callInputs.get(e.props.tool_use_id), e.props.output, false) ?? (tool !== 'Bash' && lines > 0 ? `${tool} — ${lines} line${lines === 1 ? '' : 's'} of output` : null)
+      if (summary) {
+        const ctx = await ctxFor($, e)
+        return asElement(quietRow(summary, ctx), ctx)
+      }
+    }
+    if (tool !== 'Bash') return next(e)
     const text = stripAnsi(outputText(e.props.output))
     if (text === '') return next(e)
     const tests = parseTestOutput(text)
@@ -379,6 +481,21 @@ export const register: Register = async (on, options) => {
     return asElement(outline(turns, touched, ctx, {
       copyTurn: index => void copy($, (codeByTurn.get(index) ?? []).join('\n\n'), e.surface),
       copyFile: file => void copy($, file, e.surface),
+    }, room), ctx)
+  })
+
+  on('ui.render', { component: 'Pane', requestId: SEARCH }, async ($, e) => {
+    const query = await read($, searchQuery)
+    const marks = await read($, bookmarks)
+    const messages = await $.session.messages()
+    const hits = query.trim() ? searchTranscript(messages, query, { limit: 40 }) : []
+    const ctx = await ctxFor($, e, e.props.bodyColumns)
+    const room = Math.max(8, (e.viewport?.rows ?? 30) - 4)
+    return asElement(searchPane({ query, hits, bookmarks: marks }, ctx, {
+      onQuery: q => void update($, searchQuery, () => q),
+      onCopy: hit => void copy($, messages[hit.messageIndex]?.text ?? hit.snippet, e.surface),
+      onBookmark: hit => void $.clock.now().then(now => update($, bookmarks, list => toggleBookmark(list, hit, now))),
+      onRemoveBookmark: id => void update($, bookmarks, list => removeBookmark(list, id)),
     }, room), ctx)
   })
 

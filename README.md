@@ -7,6 +7,10 @@ A Claude Code mod: richer rendering of replies plus a developer cockpit.
 - **Cockpit band** above the prompt: context meter, cost, 5h/7d limits with reset countdown, git branch / dirty / ahead-behind, lines edited.
 - **Outline pane** (`/lumen outline`): turns, copy a turn's code blocks, files touched.
 - **Dev cards**: test-result card (vitest, jest, bun, pytest, go, cargo, mocha, playwright), stack-trace card with clickable frames, HTTP card, danger warning on risky shell commands, turn summary in the footer, context alerts at 70/85/95%.
+- **Pixel charts**: bar/line/pie/sparkline draw as `Raster` graphics in the terminal and as SVG on desktop (`graphics: text` keeps text art).
+- **Diff cards** for Edit/Write with `+N −M`; **quiet tool output** (`toolOutput: quiet`) turns read-only calls into one line; errors always show.
+- **Search & bookmarks** (`/lumen search`), **HTML export** (`/lumen export`), **terminal check** (`/lumen setup`).
+- **Screen-reader mode** (`linear: true`): no boxes or colors; tables and lists read out row by row.
 - **Themes**: catppuccin, tokyo-night, dracula, nord, gruvbox, github, plus colorblind-safe `okabe-ito` and `high-contrast`; honors `NO_COLOR` and terminal color depth.
 
 ## Install

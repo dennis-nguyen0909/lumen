@@ -22,8 +22,9 @@ test('demo reply is drawn by lumen on every surface', async $ => {
     const ui = await $.ui.mount({ plugin: 'lumen', surface, component: 'AssistantMessage', props: { text: DEMO, isFirstOfReply: true }, viewport: { columns: 120, rows: 40 } })
     const drawn = await ui.drawn()
     expect(drawn.type).not.toBe('engine')
-    expect(await ui.find({ type: 'Text', text: /Time spent/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /Release plan/ })).toBeDefined()
+    if (surface === 'terminal') expect(await ui.find({ type: 'Raster' })).toBeDefined()
+    else expect(await ui.find({ type: 'Svg' })).toBeDefined()
     await ui.unmount()
   }
 })
@@ -81,5 +82,50 @@ test('safe command keeps the engine row only', async ($, on) => {
   engineRow(on)
   const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'ToolUse', props: { tool_use_id: 't3', tool: 'Bash', input: { command: 'git status' }, isRunning: true, isErrored: false, isInterrupted: false } })
   expect(await ui.find({ type: 'Text', text: /DANGER/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('edit calls draw a diff card', async ($, on) => {
+  engineRow(on)
+  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'ToolUse', props: { tool_use_id: 't4', tool: 'Edit', input: { file_path: '/repo/src/a.ts', old_string: 'const a = 1\n', new_string: 'const a = 2\nconst b = 3\n' }, isRunning: false, isErrored: false, isInterrupted: false } })
+  expect(await ui.find({ type: 'Code' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /\+2/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('quiet mode collapses read-only output', { options: { toolOutput: 'quiet' } }, async ($, on) => {
+  engineRow(on)
+  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'ToolResult', props: { tool_use_id: 't5', tool: 'Grep', output: 'src/a.ts:1:foo\nsrc/b.ts:9:foo\n', isErrored: false } })
+  expect(await ui.find({ type: 'Text', text: /engine row/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /✓/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('quiet mode still shows errors', { options: { toolOutput: 'quiet' } }, async ($, on) => {
+  engineRow(on)
+  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'ToolResult', props: { tool_use_id: 't6', tool: 'Grep', output: 'grep: bad regex', isErrored: true } })
+  expect(await ui.find({ type: 'Text', text: /engine row/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('screen-reader mode draws no borders', { options: { linear: true } }, async $ => {
+  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'AssistantMessage', props: { text: DEMO, isFirstOfReply: true }, viewport: { columns: 100, rows: 40 } })
+  const all = await ui.findAll({ type: 'Box' })
+  expect(all.every(b => !(b as { props?: { borderStyle?: string } }).props?.borderStyle)).toBe(true)
+  expect(await ui.find({ type: 'Text', text: /Table, 4 columns/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('search pane draws an input', async ($, on) => {
+  on('session.messages', () => ({ value: [{ role: 'user', text: 'fix the flaky login test', toolUses: [] }, { role: 'assistant', text: 'The login test races the token refresh.', toolUses: [] }] }))
+  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'Pane', requestId: 'lumen-search', props: { title: 'lumen · search', isFocused: true, bodyColumns: 80, placement: 'dock', scroll: { top: 0 }, view: {} } as never })
+  expect(await ui.find({ type: 'Input' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('charts fall back to text art when graphics is text', { options: { graphics: 'text' } }, async $ => {
+  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'AssistantMessage', props: { text: DEMO, isFirstOfReply: true }, viewport: { columns: 120, rows: 40 } })
+  expect(await ui.find({ type: 'Raster' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Time spent/ })).toBeDefined()
   await ui.unmount()
 })
