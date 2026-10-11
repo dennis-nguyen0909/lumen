@@ -1,0 +1,36 @@
+{
+  "name": "lumen",
+  "version": "0.1.0",
+  "description": "A richer Claude Code renderer and developer cockpit: themed markdown, diagrams and charts, usage band, outline pane and dev cards.",
+  "author": { "name": "Duy Nguyen" },
+  "license": "MIT",
+  "keywords": ["mod", "theme", "markdown", "mermaid", "charts", "terminal", "cockpit"],
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "enabled": {
+      "type": "boolean",
+      "title": "Enabled",
+      "description": "Draw replies with lumen. Off falls back to Claude Code's own renderer.",
+      "default": true
+    },
+    "theme": {
+      "type": "string",
+      "title": "Theme",
+      "description": "Color palette. okabe-ito and high-contrast are colorblind-safe.",
+      "default": "catppuccin-mocha",
+      "options": ["catppuccin-mocha", "catppuccin-latte", "tokyo-night", "dracula", "nord", "gruvbox-dark", "github-dark", "github-light", "okabe-ito", "high-contrast", "mono"]
+    },
+    "band": {
+      "type": "boolean",
+      "title": "Cockpit band",
+      "description": "Show context, cost, rate limits and git status above the prompt.",
+      "default": true
+    },
+    "diagramHints": {
+      "type": "boolean",
+      "title": "Diagram hints",
+      "description": "Tell the model (about 150 tokens per prompt) that tables, alerts, mermaid diagrams and charts render here.",
+      "default": true
+    }
+  }
+}

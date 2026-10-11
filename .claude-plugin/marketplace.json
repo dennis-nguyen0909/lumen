@@ -1,0 +1,5 @@
+{
+  "name": "lumen",
+  "owner": { "name": "Duy Nguyen" },
+  "plugins": [{ "name": "lumen", "source": "./", "version": "0.1.0", "category": "appearance" }]
+}
