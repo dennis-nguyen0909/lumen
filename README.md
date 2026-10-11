@@ -18,7 +18,7 @@ A Claude Code mod: richer rendering of replies plus a developer cockpit.
 Needs Claude Code 2.1.287 or later. In a terminal session:
 
 ```
-/plugin marketplace add <owner>/lumen
+/plugin marketplace add dennis-nguyen0909/lumen
 /plugin install lumen@lumen
 ```
 
