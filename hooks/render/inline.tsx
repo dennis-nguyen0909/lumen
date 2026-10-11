@@ -3,9 +3,24 @@ import type { Inline, RenderCtx } from '../contracts'
 import { pushSeg, type Seg } from './seg'
 import { mutedBase, type Base } from './style'
 
-const SAFE_HREF = /^(https?|file):/i
+const WEB_HREF = /^https?:\/\/[^\s\u0000-\u001f\u007f]+$/i
+const FILE_HREF = /^file:\/\/\/[^\s\u0000-\u001f\u007f?#]*$/i
 
-export const isSafeHref = (href: string): boolean => SAFE_HREF.test(href)
+const hostOf = (href: string): string => {
+  if (/^file:/i.test(href)) return href.slice(7)
+  const m = /^https?:\/\/([^/?#]+)/i.exec(href)
+  return (m?.[1] ?? href).replace(/^www\./i, '').toLowerCase()
+}
+
+export const linkTarget = (href: string, label: string): string | null => {
+  const host = hostOf(href)
+  const plain = label.trim().toLowerCase()
+  if (plain === href.toLowerCase() || plain.includes(host)) return null
+  return host
+}
+
+export const isSafeHref = (href: string): boolean =>
+  WEB_HREF.test(href) || (FILE_HREF.test(href) && !href.slice(7).split('/').includes('..'))
 
 const TOKEN =
   /(?:~|\.{1,2})?\/[\w.@+~-]+(?:\/[\w.@+~-]+)*(?::\d+(?::\d+)?)?|[\w.@+-]+(?:\/[\w.@+-]+)+(?::\d+(?::\d+)?)?|v?\d+(?:[.,]\d+)*(?:ms|ns|us|µs|min|[smhd]|%|[KMGT]i?B?|x)?/g
@@ -92,6 +107,8 @@ const walk = (inl: readonly Inline[], ctx: RenderCtx, style: Style, segs: Seg[],
         const inner: Seg[] = []
         walk(n.children, ctx, linkStyle, inner, opts, false)
         for (const s of inner) segs.push({ ...s, href: n.href })
+        const target = opts.links ? null : linkTarget(n.href, inner.map(x => x.t).join(''))
+        if (target) pushSeg(segs, { ...(mono ? { dim: true } : { color: tk.muted }), t: ` (${target})` })
         if (opts.links) {
           let idx = opts.links.indexOf(n.href)
           if (idx < 0) idx = opts.links.push(n.href) - 1

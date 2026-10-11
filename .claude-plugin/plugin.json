@@ -2,9 +2,19 @@
   "name": "lumen",
   "version": "0.1.0",
   "description": "A richer Claude Code renderer and developer cockpit: themed markdown, diagrams and charts, usage band, outline pane and dev cards.",
-  "author": { "name": "Duy Nguyen" },
+  "author": {
+    "name": "Duy Nguyen"
+  },
   "license": "MIT",
-  "keywords": ["mod", "theme", "markdown", "mermaid", "charts", "terminal", "cockpit"],
+  "keywords": [
+    "mod",
+    "theme",
+    "markdown",
+    "mermaid",
+    "charts",
+    "terminal",
+    "cockpit"
+  ],
   "types": "./types/index.d.ts",
   "userConfig": {
     "enabled": {
@@ -18,7 +28,19 @@
       "title": "Theme",
       "description": "Color palette. okabe-ito and high-contrast are colorblind-safe.",
       "default": "catppuccin-mocha",
-      "options": ["catppuccin-mocha", "catppuccin-latte", "tokyo-night", "dracula", "nord", "gruvbox-dark", "github-dark", "github-light", "okabe-ito", "high-contrast", "mono"]
+      "options": [
+        "catppuccin-mocha",
+        "catppuccin-latte",
+        "tokyo-night",
+        "dracula",
+        "nord",
+        "gruvbox-dark",
+        "github-dark",
+        "github-light",
+        "okabe-ito",
+        "high-contrast",
+        "mono"
+      ]
     },
     "band": {
       "type": "boolean",
@@ -31,6 +53,38 @@
       "title": "Diagram hints",
       "description": "Tell the model (about 150 tokens per prompt) that tables, alerts, mermaid diagrams and charts render here.",
       "default": true
+    },
+    "graphics": {
+      "type": "string",
+      "title": "Charts",
+      "description": "auto: bar/line/pie charts draw as pixel graphics where the surface can (terminal Raster, desktop SVG). text: always text art.",
+      "default": "auto",
+      "options": [
+        "auto",
+        "text"
+      ]
+    },
+    "toolOutput": {
+      "type": "string",
+      "title": "Tool output",
+      "description": "full: Claude Code's own tool output plus lumen cards. quiet: calls that only read (Read, Grep, Glob, read-only shell) draw one summary line; edits show a diff card; errors always show.",
+      "default": "full",
+      "options": [
+        "full",
+        "quiet"
+      ]
+    },
+    "diffCards": {
+      "type": "boolean",
+      "title": "Diff cards",
+      "description": "Draw Edit and Write calls as a diff card with +/- stats.",
+      "default": true
+    },
+    "linear": {
+      "type": "boolean",
+      "title": "Screen-reader mode",
+      "description": "Linear plain text: no boxes, borders or colors; tables and lists read out row by row.",
+      "default": false
     }
   }
 }
