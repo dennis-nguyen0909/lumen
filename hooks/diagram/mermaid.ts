@@ -3,6 +3,7 @@ import { renderMermaidAscii } from '../vendor/mermaid-text.js'
 import { detectKind, stripPreamble, summarize } from './meta'
 import { paint } from './paint'
 import { cellWidth, fail, maxWidth } from './text'
+import { flowchartSteps, sequenceSteps, shortenSequence } from './steps'
 import { chartWidth, labelBars, renderChart, unquoteCategories } from './xychart'
 
 const PAD = '﷐'
@@ -45,7 +46,9 @@ export const drawMermaid = (source: string, columns: number): DiagramResult => {
   const kind = detectKind(source)
   if (source.length > MAX_SOURCE) return fail(kind, `diagram source too large: ${source.length} chars, limit ${MAX_SOURCE}`)
   const flipped = kind === 'flowchart' ? flip(stripPreamble(source)) : null
-  const variants = [source, ...(flipped ? [flipped] : [])].flatMap(base => [base, shorten(base, 24), shorten(base, 12)])
+  const variants = kind === 'sequence'
+    ? [source, shortenSequence(source, 24, 48), shortenSequence(source, 18, 32)]
+    : [source, ...(flipped ? [flipped] : [])].flatMap(base => [base, shorten(base, 24), shorten(base, 12)])
   let need = Infinity
   let error = ''
   const seen = new Set<string>()
@@ -60,6 +63,13 @@ export const drawMermaid = (source: string, columns: number): DiagramResult => {
       need = Math.min(need, wide)
     } catch (e) {
       error = e instanceof Error ? e.message : String(e)
+    }
+  }
+  if (need < Infinity && columns >= 30) {
+    const steps = kind === 'sequence' ? sequenceSteps(source, columns) : kind === 'flowchart' ? flowchartSteps(source, columns) : null
+    if (steps && steps.ok && maxWidth(steps.lines) <= columns) {
+      const note = `too wide for ${columns} cols (needs ${need}), shown as steps`
+      return { ...steps, lines: [note, ...steps.lines], colors: [Array.from(note).map(() => 'muted'), ...(steps.colors ?? steps.lines.map(l => Array.from(l).map(() => null)))] }
     }
   }
   return fail(kind, need < Infinity ? `too wide: needs ${need} cols, have ${columns}` : `cannot render ${kind || 'diagram'}: ${error || 'unsupported syntax'}`)
