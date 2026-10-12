@@ -33,6 +33,10 @@ export const fakeElements = {
   Button: make('Button'),
   Link: make('Link'),
   Code: make('Code'),
+  Raster: make('Raster'),
+  Svg: make('Svg'),
+  Input: make('Input'),
+  Image: make('Image'),
 }
 
 export const fixtureTheme: Theme = {

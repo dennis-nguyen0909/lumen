@@ -26,3 +26,6 @@ Audit of ~200 prismantis cases (15 areas) → closed P1 + P2:
 - Slash command output for all commands (ANSI → engine), render .catch fallbacks.
 Remaining (P3): LaTeX images (RaTeX), RTL text reordering (UAX #9), ⧉ html table copy, snapshot/bench gates.
 Gates: tsc · unit 327 · engine 25 · validate · vendor reproducible.
+
+## Regression gates (2026-10-12)
+Snapshot matrix (2 fixtures x 4 themes x 3 widths + desktop, tests/snapshots) with render invariants, node budget (tests/snapshots/budget.json), CI on ubuntu + macOS. Scripts: `test:unit` `test:engine` `typecheck` `snapshot:update` `vendor:check` `check:comments` `check:versions`.

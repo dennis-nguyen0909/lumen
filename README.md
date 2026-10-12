@@ -37,10 +37,16 @@ Turn prismantis (or any other reply renderer) off first: two mods drawing the sa
 ```bash
 bun install
 claude --plugin-dir .          # hot reload while editing
-bunx tsc -p .                  # typecheck (copy claude-dev/reference/claude-code.d.ts to .claude-plugin/types/claude-code/index.d.ts first)
-bun test tests/unit            # pure-module specs
-claude plugin test .           # engine tests
-claude plugin validate .
+bun run typecheck              # tsc (copies claude-dev/reference/claude-code.d.ts into .claude-plugin/types if missing)
+bun run test:unit              # pure-module specs, snapshots and node budget
+bun run test:engine            # claude plugin test . (engine tests, runs offline)
+bun run validate               # claude plugin validate .
+bun run snapshot:update        # rewrite tests/snapshots/* and budget.json after an intended render change
+bun run vendor:check           # rebuild vendor bundles, fail on drift in hooks/vendor
+bun run check:comments         # no comment lines in hooks/ (vendor excluded)
+bun run check:versions         # plugin.json and marketplace.json versions match
 ```
+
+Snapshots live in `tests/snapshots` (fixtures in `tests/fixtures` plus `/lumen demo`, themes x widths x surfaces). Review the diff of a snapshot update like any code change. `budget.json` is the node-count baseline; a render may grow 10% over it (and never past 20000 nodes). CI (`.github/workflows/ci.yml`) runs all of the above on ubuntu and macOS.
 
 Vendored libraries (MIT): beautiful-mermaid, mdast-util-from-markdown + GFM + math. Rebuild with `bun scripts/build-vendor.mjs` and `bun scripts/build-vendor-diagram.mjs`. Ideas and build patches adapted from prismantis (MIT).

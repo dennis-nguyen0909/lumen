@@ -1,0 +1,580 @@
+Box{flexDirection="row"}
+  Box{flexShrink=0,width=2}
+    Text{bold}: "●"
+  Box{flexDirection="column",flexShrink=1}
+    Box{flexDirection="column",gap=1}
+      Box{alignSelf="flex-start",borderStyle="round",paddingX=1}
+        Text
+          Text{bold}: "Kitchen sink"
+      Text
+        "Intro paragraph with "
+        Text{bold}: "bold"
+        ", "
+        Text{italic}: "italic"
+        ", "
+        Text{strikethrough}: "deleted"
+        ", `inline code`, a link to "
+        Text{underline}
+          Link{href="https://example.com/docs",label="the docs"}
+        Text{dimColor}: " (example.com)"
+        ", an unsafe "
+        Text{underline}: "link"
+        ", a bare "
+        Text{underline}
+          Link{href="https://example.org/path",label="https://example.org/path"}
+        ", numbers like 250ms and 99.9%, a path src/app/main.ts:12 and a footnote¹."
+      Text
+        "Inline math: "
+        Text{italic}: "E = mc²"
+        " and "
+        Text{italic}: "α + β ≤ √x"
+        "."
+      Box{flexDirection="column"}
+        Text
+          Text{bold}: "Lists"
+        Text: "━━━━━"
+      Box{alignItems="flex-start",columnGap=1,flexDirection="row"}
+        Box{flexDirection="column",flexShrink=1}
+          Box{flexDirection="column"}
+            Box{flexDirection="row"}
+              Box{flexShrink=0,width=2}
+                Text{dimColor}: "•"
+              Box{flexDirection="column",flexShrink=1}
+                Box{flexDirection="column"}
+                  Text: "Top level item"
+                  Box{flexDirection="column"}
+                    Box{flexDirection="row"}
+                      Box{flexShrink=0,width=2}
+                        Text{dimColor}: "◦"
+                      Box{flexDirection="column",flexShrink=1}
+                        Box{flexDirection="column"}
+                          Text: "Nested item with code:"
+                          Box{flexDirection="column"}
+                            Box{flexDirection="row",justifyContent="space-between"}
+                              Text
+                                Text{bold}: "bash"
+                                Text{dimColor}: " · 2 lines"
+                              Button{dimColor,label="[ ⧉ copy ]",onPress=fn}
+                            Box{flexDirection="column",paddingLeft=2}
+                              Code{language="bash",source="echo \"nested fence\"\nls -la"}
+                    Box{flexDirection="row"}
+                      Box{flexShrink=0,width=2}
+                        Text{dimColor}: "◦"
+                      Box{flexDirection="column",flexShrink=1}
+                        Box{flexDirection="column"}
+                          Text: "Another nested item"
+                          Box{flexDirection="column"}
+                            Box{flexDirection="row"}
+                              Box{flexShrink=0,width=3}
+                                Text{dimColor}: "1."
+                              Box{flexDirection="column",flexShrink=1}
+                                Box{flexDirection="column"}
+                                  Text: "Ordered child one"
+                            Box{flexDirection="row"}
+                              Box{flexShrink=0,width=3}
+                                Text{dimColor}: "2."
+                              Box{flexDirection="column",flexShrink=1}
+                                Box{flexDirection="column"}
+                                  Text: "Ordered child two"
+            Box{flexDirection="row"}
+              Box{flexShrink=0,width=2}
+                Text{dimColor}: "•"
+              Box{flexDirection="column",flexShrink=1}
+                Box{flexDirection="column"}
+                  Text: "Second top item"
+        Box{flexShrink=0}
+          Button{dimColor,label="⧉ copy",onPress=fn}
+      Box{alignItems="flex-start",columnGap=1,flexDirection="row"}
+        Box{flexDirection="column",flexShrink=1}
+          Box{flexDirection="column"}
+            Box{flexDirection="row"}
+              Box{flexShrink=0,width=3}
+                Text{dimColor}: "1."
+              Box{flexDirection="column",flexShrink=1}
+                Box{flexDirection="column"}
+                  Text: "First"
+            Box{flexDirection="row"}
+              Box{flexShrink=0,width=3}
+                Text{dimColor}: "2."
+              Box{flexDirection="column",flexShrink=1}
+                Box{flexDirection="column"}
+                  Text: "Second"
+                  Box{flexDirection="column"}
+                    Box{flexDirection="row"}
+                      Box{flexShrink=0,width=2}
+                        Text{dimColor}: "◦"
+                      Box{flexDirection="column",flexShrink=1}
+                        Box{flexDirection="column"}
+                          Text: "mixed child"
+        Box{flexShrink=0}
+          Button{dimColor,label="⧉ copy",onPress=fn}
+      Box{flexDirection="column"}
+        Text
+          Text{bold}: "Tasks"
+        Text: "━━━━━"
+      Box{alignItems="flex-start",columnGap=1,flexDirection="row"}
+        Box{flexDirection="column",flexShrink=1}
+          Box{flexDirection="column"}
+            Box{flexDirection="row"}
+              Box{flexShrink=0,width=4}
+                Text{bold}: "[✓]"
+              Box{flexDirection="column",flexShrink=1}
+                Box{flexDirection="column"}
+                  Text
+                    Text{dimColor,strikethrough}: "Done task"
+            Box{flexDirection="row"}
+              Box{flexShrink=0,width=4}
+                Text{dimColor}: "[ ]"
+              Box{flexDirection="column",flexShrink=1}
+                Box{flexDirection="column"}
+                  Text: "Open task"
+            Box{flexDirection="row"}
+              Box{flexShrink=0,width=4}
+                Text{bold}: "[✓]"
+              Box{flexDirection="column",flexShrink=1}
+                Box{flexDirection="column"}
+                  Text
+                    Text{dimColor,strikethrough}: "Another done task"
+        Box{flexShrink=0}
+          Button{dimColor,label="⧉ copy",onPress=fn}
+      Box{flexDirection="column"}
+        Text
+          Text{bold}: "Alerts"
+        Text: "━━━━━━"
+      Box{borderStyle="round",flexDirection="column",paddingX=1}
+        Box{flexDirection="row",justifyContent="space-between"}
+          Text{bold}: "ⓘ Note"
+          Button{dimColor,label="⧉ copy",onPress=fn}
+        Box{flexDirection="column",gap=1}
+          Text: "A note."
+      Box{borderStyle="round",flexDirection="column",paddingX=1}
+        Box{flexDirection="row",justifyContent="space-between"}
+          Text{bold}: "✦ Tip"
+          Button{dimColor,label="⧉ copy",onPress=fn}
+        Box{flexDirection="column",gap=1}
+          Text: "A tip."
+      Box{borderStyle="round",flexDirection="column",paddingX=1}
+        Box{flexDirection="row",justifyContent="space-between"}
+          Text{bold}: "◆ Important"
+          Button{dimColor,label="⧉ copy",onPress=fn}
+        Box{flexDirection="column",gap=1}
+          Text: "Something important."
+      Box{borderStyle="round",flexDirection="column",paddingX=1}
+        Box{flexDirection="row",justifyContent="space-between"}
+          Text{bold}: "▲ Warning"
+          Button{dimColor,label="⧉ copy",onPress=fn}
+        Box{flexDirection="column",gap=1}
+          Text: "A warning."
+      Box{borderStyle="round",flexDirection="column",paddingX=1}
+        Box{flexDirection="row",justifyContent="space-between"}
+          Text{bold}: "✕ Caution"
+          Button{dimColor,label="⧉ copy",onPress=fn}
+        Box{flexDirection="column",gap=1}
+          Text: "A caution."
+      Box{alignItems="flex-start",columnGap=1,flexDirection="row"}
+        Box{flexDirection="column",flexShrink=1}
+          Box{borderStyle="quote",paddingLeft=1}
+            Box{flexDirection="column",gap=1}
+              Text: "A plain quote\nover two lines."
+        Box{flexShrink=0}
+          Button{dimColor,label="⧉ copy",onPress=fn}
+      Box{flexDirection="column"}
+        Text
+          Text{bold}: "Details"
+        Text: "━━━━━━━"
+      Box{flexDirection="column"}
+        Button{label="▸ Open me",onPress=fn,plain}
+      Box{flexDirection="column"}
+        Text
+          Text{bold}: "Tables"
+        Text: "━━━━━━"
+      Box{flexDirection="column"}
+        Box{flexDirection="column"}
+          Text: "╭────────┬─────┬───────╮"
+          Text{wrap="truncate-end"}
+            Text: "│"
+            " "
+            Text{bold}: "Name"
+            "   "
+            Text: "│"
+            " "
+            Text{bold}: "Qty"
+            " "
+            Text: "│"
+            " "
+            Text{bold}: "Note"
+            "  "
+            Text: "│"
+          Text: "╞════════╪═════╪═══════╡"
+          Text{wrap="truncate-end"}
+            Text: "│"
+            " apple  "
+            Text: "│"
+            "   3 "
+            Text: "│"
+            " fresh "
+            Text: "│"
+          Text{wrap="truncate-end"}
+            Text: "│"
+            " banana "
+            Text: "│"
+            "  12 "
+            Text: "│"
+            " ripe  "
+            Text: "│"
+          Text: "╰────────┴─────┴───────╯"
+        Box{columnGap=2,flexDirection="row"}
+          Button{dimColor,label="⧉ md",onPress=fn}
+          Button{dimColor,label="⧉ tsv",onPress=fn}
+          Button{dimColor,label="⧉ art",onPress=fn}
+      Box{flexDirection="column"}
+        Box{flexDirection="column"}
+          Text: "╭────────────┬────────────────────────────┬────────╮"
+          Text{wrap="truncate-end"}
+            Text: "│"
+            " "
+            Text{bold}: "名前"
+            "       "
+            Text: "│"
+            " "
+            Text{bold}: "説明"
+            "                       "
+            Text: "│"
+            " "
+            Text{bold}: "状態"
+            "   "
+            Text: "│"
+          Text: "╞════════════╪════════════════════════════╪════════╡"
+          Text{wrap="truncate-end"}
+            Text: "│"
+            " 東京タワー "
+            Text: "│"
+            " 東京の有名な電波塔です     "
+            Text: "│"
+            " 営業中 "
+            Text: "│"
+          Text{wrap="truncate-end"}
+            Text: "│"
+            " 大阪城     "
+            Text: "│"
+            " 大阪にある歴史的なお城     "
+            Text: "│"
+            " 改装中 "
+            Text: "│"
+          Text{wrap="truncate-end"}
+            Text: "│"
+            " 漢字テスト "
+            Text: "│"
+            " 日本語と中文和한국어の混在 "
+            Text: "│"
+            " 完了   "
+            Text: "│"
+          Text: "╰────────────┴────────────────────────────┴────────╯"
+        Box{columnGap=2,flexDirection="row"}
+          Button{dimColor,label="⧉ md",onPress=fn}
+          Button{dimColor,label="⧉ tsv",onPress=fn}
+          Button{dimColor,label="⧉ art",onPress=fn}
+      Box{flexDirection="column"}
+        Box{flexDirection="column"}
+          Box{borderStyle="round",flexDirection="column",paddingX=1}
+            Text
+              Text{bold}: "C1"
+              ": "
+              "v11-data"
+            Text
+              Text{bold}: "C2"
+              ": "
+              "v12-data"
+            Text
+              Text{bold}: "C3"
+              ": "
+              "v13-data"
+            Text
+              Text{bold}: "C4"
+              ": "
+              "v14-data"
+            Text
+              Text{bold}: "C5"
+              ": "
+              "v15-data"
+            Text
+              Text{bold}: "C6"
+              ": "
+              "v16-data"
+            Text
+              Text{bold}: "C7"
+              ": "
+              "v17-data"
+            Text
+              Text{bold}: "C8"
+              ": "
+              "v18-data"
+            Text
+              Text{bold}: "C9"
+              ": "
+              "v19-data"
+            Text
+              Text{bold}: "C10"
+              ": "
+              "v110-data"
+            Text
+              Text{bold}: "C11"
+              ": "
+              "v111-data"
+            Text
+              Text{bold}: "C12"
+              ": "
+              "v112-data"
+          Box{borderStyle="round",flexDirection="column",paddingX=1}
+            Text
+              Text{bold}: "C1"
+              ": "
+              "v21-data"
+            Text
+              Text{bold}: "C2"
+              ": "
+              "v22-data"
+            Text
+              Text{bold}: "C3"
+              ": "
+              "v23-data"
+            Text
+              Text{bold}: "C4"
+              ": "
+              "v24-data"
+            Text
+              Text{bold}: "C5"
+              ": "
+              "v25-data"
+            Text
+              Text{bold}: "C6"
+              ": "
+              "v26-data"
+            Text
+              Text{bold}: "C7"
+              ": "
+              "v27-data"
+            Text
+              Text{bold}: "C8"
+              ": "
+              "v28-data"
+            Text
+              Text{bold}: "C9"
+              ": "
+              "v29-data"
+            Text
+              Text{bold}: "C10"
+              ": "
+              "v210-data"
+            Text
+              Text{bold}: "C11"
+              ": "
+              "v211-data"
+            Text
+              Text{bold}: "C12"
+              ": "
+              "v212-data"
+          Box{borderStyle="round",flexDirection="column",paddingX=1}
+            Text
+              Text{bold}: "C1"
+              ": "
+              "v31-data"
+            Text
+              Text{bold}: "C2"
+              ": "
+              "v32-data"
+            Text
+              Text{bold}: "C3"
+              ": "
+              "v33-data"
+            Text
+              Text{bold}: "C4"
+              ": "
+              "v34-data"
+            Text
+              Text{bold}: "C5"
+              ": "
+              "v35-data"
+            Text
+              Text{bold}: "C6"
+              ": "
+              "v36-data"
+            Text
+              Text{bold}: "C7"
+              ": "
+              "v37-data"
+            Text
+              Text{bold}: "C8"
+              ": "
+              "v38-data"
+            Text
+              Text{bold}: "C9"
+              ": "
+              "v39-data"
+            Text
+              Text{bold}: "C10"
+              ": "
+              "v310-data"
+            Text
+              Text{bold}: "C11"
+              ": "
+              "v311-data"
+            Text
+              Text{bold}: "C12"
+              ": "
+              "v312-data"
+        Box{columnGap=2,flexDirection="row"}
+          Button{dimColor,label="⧉ md",onPress=fn}
+          Button{dimColor,label="⧉ tsv",onPress=fn}
+          Button{dimColor,label="⧉ art",onPress=fn}
+      Box{flexDirection="column"}
+        Text
+          Text{bold}: "Code"
+        Text: "━━━━"
+      Box{flexDirection="column"}
+        Box{flexDirection="row",justifyContent="space-between"}
+          Text
+            Text{bold}: "ts"
+            Text{dimColor}: " · 1 line"
+          Button{dimColor,label="[ ⧉ copy ]",onPress=fn}
+        Box{flexDirection="column",paddingLeft=2}
+          Code{language="ts",source="export const answer = (n: number): number => n * 42"}
+      Box{flexDirection="column"}
+        Box{flexDirection="row",justifyContent="space-between"}
+          Text
+            Text{bold}: "ts"
+            Text{dimColor}: " · 42 lines"
+          Button{dimColor,label="[ ⧉ copy ]",onPress=fn}
+        Box{flexDirection="column",paddingLeft=2}
+          Code{language="ts",source=#e0d8a2b8,startLine=1}
+        Box{paddingLeft=2}
+          Button{dimColor,label="+22 more lines",onPress=fn}
+      Box{flexDirection="column"}
+        Box{flexDirection="row",justifyContent="space-between"}
+          Text
+            Text{bold}: "json"
+            Text{dimColor}: " · 1 line"
+          Button{dimColor,label="[ ⧉ copy ]",onPress=fn}
+        Box{flexDirection="column",paddingLeft=2}
+          Code{language="json",source="{\"name\": \"lumen\", \"tags\": [\"a\", \"b\"], \"nested\": {\"ok\": true}}"}
+      Box{flexDirection="column"}
+        Text
+          Text{bold}: "Diagrams"
+        Text: "━━━━━━━━"
+      Box{flexDirection="column"}
+        Box{columnGap=2,flexDirection="row"}
+          Text{bold}: "Flowchart"
+          Box{columnGap=1,flexDirection="row"}
+            Button{dimColor,label="⧉ source",onPress=fn}
+            Button{dimColor,label="⧉ art",onPress=fn}
+        Box{flexDirection="column"}
+          Text{wrap="truncate-end"}: "┌────────┐"
+          Text{wrap="truncate-end"}: "│        │"
+          Text{wrap="truncate-end"}: "│ Start  │"
+          Text{wrap="truncate-end"}: "│        │"
+          Text{wrap="truncate-end"}: "└────┬───┘"
+          Text{wrap="truncate-end"}: "     ▼─────┐"
+          Text{wrap="truncate-end"}: "◇────────◇ │"
+          Text{wrap="truncate-end"}: "│        │ │"
+          Text{wrap="truncate-end"}: "│ Check  ├─┼─────┐"
+          Text{wrap="truncate-end"}: "│        │ │   fail"
+          Text{wrap="truncate-end"}: "◇──pass──◇ │     │"
+          Text{wrap="truncate-end"}: "     ▼     │     ▼"
+          Text{wrap="truncate-end"}: "┌────────┐ │ ┌──────┐"
+          Text{wrap="truncate-end"}: "│        │ │ │      │"
+          Text{wrap="truncate-end"}: "│ Deploy │ │ │ Fix  │"
+          Text{wrap="truncate-end"}: "│        │ │ │      │"
+          Text{wrap="truncate-end"}: "└────────┘ │ └───┬──┘"
+      Box{flexDirection="column"}
+        Box{columnGap=2,flexDirection="row"}
+          Text{bold}: "Sequence diagram"
+          Box{columnGap=1,flexDirection="row"}
+            Button{dimColor,label="⧉ source",onPress=fn}
+            Button{dimColor,label="⧉ art",onPress=fn}
+        Box{flexDirection="column"}
+          Text{wrap="truncate-end"}: "┌──────┐     ┌────────┐"
+          Text{wrap="truncate-end"}: "│ User │     │ Server │"
+          Text{wrap="truncate-end"}: "└───┬──┘     └────┬───┘"
+          Text{wrap="truncate-end"}: "    │             │"
+          Text{wrap="truncate-end"}: "    │   request   │"
+          Text{wrap="truncate-end"}: "    │─────────────►"
+          Text{wrap="truncate-end"}: "    │             │"
+          Text{wrap="truncate-end"}: "    │  response   │"
+          Text{wrap="truncate-end"}: "    ◄╌╌╌╌╌╌╌╌╌╌╌╌╌│"
+          Text{wrap="truncate-end"}: "    │             │"
+          Text{wrap="truncate-end"}: "    │     ack     │"
+          Text{wrap="truncate-end"}: "    │─────────────►"
+          Text{wrap="truncate-end"}: "    │             │"
+          Text{wrap="truncate-end"}: "┌───┴──┐     ┌────┴───┐"
+          Text{wrap="truncate-end"}: "│ User │     │ Server │"
+          Text{wrap="truncate-end"}: "└──────┘     └────────┘"
+      Box{flexDirection="column"}
+        Box{columnGap=2,flexDirection="row"}
+          Text{bold}: "Share"
+          Button{dimColor,label="⧉ source",onPress=fn}
+        Box{flexDirection="row"}
+          Raster{cells=#548924f6,columns=20,rows=10}
+        Box{columnGap=2,flexDirection="row",flexWrap="wrap"}
+          Text
+            Text: "■"
+            " "
+            "A 40.0%"
+          Text
+            Text: "■"
+            " "
+            "B 35.0%"
+          Text
+            Text: "■"
+            " "
+            "C 25.0%"
+      Box{flexDirection="column"}
+        Box{columnGap=2,flexDirection="row"}
+          Text{bold}: "Plan"
+          Box{columnGap=1,flexDirection="row"}
+            Button{dimColor,label="⧉ source",onPress=fn}
+            Button{dimColor,label="⧉ art",onPress=fn}
+        Box{flexDirection="column"}
+          Text{wrap="truncate-end"}: "         10-12     10-14    10-15     10-17    10-18 10-20"
+          Text{wrap="truncate-end"}: "────────┼┬─────────┬────────┬─────────┬────────┬─────────┬"
+          Text{wrap="truncate-end"}: "Build   │"
+          Text{wrap="truncate-end"}: "  Core  │▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓"
+          Text{wrap="truncate-end"}: "  Polish│                               █████████████████"
+      Box{flexDirection="column"}
+        Box{columnGap=2,flexDirection="row"}
+          Text{bold}: "Weekly"
+          Button{dimColor,label="⧉ source",onPress=fn}
+        Box{flexDirection="row"}
+          Text{dimColor}: "8 \n  \n  \n  \n  \n  \n  \n  \n  \n0 "
+          Raster{cells=#68b28c28,columns=32,rows=10}
+        Text{dimColor,wrap="truncate-end"}: "     W1      W2      W3      W4"
+        Box{columnGap=2,flexDirection="row",flexWrap="wrap"}
+          Text
+            Text: "■"
+            " "
+            "bar 1"
+          Text
+            Text: "■"
+            " "
+            "line 2"
+      Box{flexDirection="column"}
+        Box{columnGap=2,flexDirection="row"}
+          Text{bold}: "Mind map"
+          Box{columnGap=1,flexDirection="row"}
+            Button{dimColor,label="⧉ source",onPress=fn}
+            Button{dimColor,label="⧉ art",onPress=fn}
+        Box{flexDirection="column"}
+          Text{wrap="truncate-end"}: "lumen"
+          Text{wrap="truncate-end"}: "├─ render"
+          Text{wrap="truncate-end"}: "│  ├─ tables"
+          Text{wrap="truncate-end"}: "│  └─ code"
+          Text{wrap="truncate-end"}: "└─ diagrams"
+          Text{wrap="truncate-end"}: "   └─ mermaid"
+      Box{flexDirection="column"}
+        Text{dimColor}: "────────────────"
+        Box{flexDirection="row"}
+          Box{flexShrink=0,width=2}
+            Text{dimColor}: "¹"
+          Box{flexDirection="column",flexShrink=1}
+            Box{flexDirection="column"}
+              Text
+                Text{dimColor}: "The footnote text."

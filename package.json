@@ -4,9 +4,15 @@
   "type": "module",
   "description": "Dev tooling only. The mod itself has no runtime dependencies; libraries are vendored into hooks/vendor.",
   "scripts": {
-    "typecheck": "tsc -p .",
+    "typecheck": "bun scripts/typecheck.mjs",
     "validate": "claude plugin validate .",
-    "test": "claude plugin test ."
+    "test": "claude plugin test .",
+    "test:unit": "bun test tests/unit",
+    "test:engine": "claude plugin test .",
+    "snapshot:update": "UPDATE_SNAPSHOTS=1 bun test tests/unit/snapshot.spec.tsx tests/unit/budget.spec.tsx",
+    "vendor:check": "bun scripts/vendor-check.mjs",
+    "check:comments": "bun scripts/check-comments.mjs",
+    "check:versions": "bun scripts/check-versions.mjs"
   },
   "devDependencies": {
     "@types/bun": "^1.4.2",

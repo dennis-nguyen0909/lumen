@@ -1,0 +1,203 @@
+Box{flexDirection="row"}
+  Box{flexShrink=0,width=2}
+    Text{bold}: "●"
+  Box{flexDirection="column",flexShrink=1}
+    Box{flexDirection="column",gap=1}
+      Box{alignSelf="flex-start",borderStyle="round",paddingX=1}
+        Text
+          Text{bold}: "lumen demo"
+      Box{borderStyle="round",flexDirection="column",paddingX=1}
+        Box{flexDirection="row",justifyContent="space-between"}
+          Text{bold}: "✦ Tip"
+          Button{dimColor,label="⧉ copy",onPress=fn}
+        Box{flexDirection="column",gap=1}
+          Text: "Every block below is drawn by lumen. Use `/lumen theme okabe-ito` for a colorblind-safe palette."
+      Box{flexDirection="column"}
+        Text
+          Text{bold}: "Table"
+        Text: "━━━━━"
+      Box{flexDirection="column"}
+        Box{flexDirection="column"}
+          Text: "╭─────────┬───────┬────────┬────────╮"
+          Text{wrap="truncate-end"}
+            Text: "│"
+            " "
+            Text{bold}: "Service"
+            " "
+            Text: "│"
+            "   "
+            Text{bold}: "p95"
+            " "
+            Text: "│"
+            " "
+            Text{bold}: "Errors"
+            " "
+            Text: "│"
+            " "
+            Text{bold}: "Status"
+            " "
+            Text: "│"
+          Text: "╞═════════╪═══════╪════════╪════════╡"
+          Text{wrap="truncate-end"}
+            Text: "│"
+            " api     "
+            Text: "│"
+            " 120ms "
+            Text: "│"
+            "   0.2% "
+            Text: "│"
+            "   ok   "
+            Text: "│"
+          Text{wrap="truncate-end"}
+            Text: "│"
+            " worker  "
+            Text: "│"
+            "  2.4s "
+            Text: "│"
+            "   1.9% "
+            Text: "│"
+            "  slow  "
+            Text: "│"
+          Text{wrap="truncate-end"}
+            Text: "│"
+            " web     "
+            Text: "│"
+            "  85ms "
+            Text: "│"
+            "   0.0% "
+            Text: "│"
+            "   ok   "
+            Text: "│"
+          Text: "╰─────────┴───────┴────────┴────────╯"
+        Box{columnGap=2,flexDirection="row"}
+          Button{dimColor,label="⧉ md",onPress=fn}
+          Button{dimColor,label="⧉ tsv",onPress=fn}
+          Button{dimColor,label="⧉ art",onPress=fn}
+      Box{flexDirection="column"}
+        Text
+          Text{bold}: "Code"
+        Text: "━━━━"
+      Box{flexDirection="column"}
+        Box{flexDirection="row",justifyContent="space-between"}
+          Text
+            Text{bold}: "ts"
+            Text{dimColor}: " · 1 line"
+          Button{dimColor,label="[ ⧉ copy ]",onPress=fn}
+        Box{flexDirection="column",paddingLeft=2}
+          Code{language="ts",source="export const greet = (name: string): string => `hello, ${name}`"}
+      Box{flexDirection="column"}
+        Text
+          Text{bold}: "Tasks"
+        Text: "━━━━━"
+      Box{alignItems="flex-start",columnGap=1,flexDirection="row"}
+        Box{flexDirection="column",flexShrink=1}
+          Box{flexDirection="column"}
+            Box{flexDirection="row"}
+              Box{flexShrink=0,width=4}
+                Text{bold}: "[✓]"
+              Box{flexDirection="column",flexShrink=1}
+                Box{flexDirection="column"}
+                  Text
+                    Text{dimColor,strikethrough}: "Parse markdown with a real GFM parser"
+            Box{flexDirection="row"}
+              Box{flexShrink=0,width=4}
+                Text{bold}: "[✓]"
+              Box{flexDirection="column",flexShrink=1}
+                Box{flexDirection="column"}
+                  Text
+                    Text{dimColor,strikethrough}: "Draw diagrams and charts"
+            Box{flexDirection="row"}
+              Box{flexShrink=0,width=4}
+                Text{dimColor}: "[ ]"
+              Box{flexDirection="column",flexShrink=1}
+                Box{flexDirection="column"}
+                  Text: "Ship v1"
+        Box{flexShrink=0}
+          Button{dimColor,label="⧉ copy",onPress=fn}
+      Box{flexDirection="column"}
+        Text
+          Text{bold}: "Flowchart"
+        Text: "━━━━━━━━━"
+      Box{flexDirection="column"}
+        Box{columnGap=2,flexDirection="row"}
+          Text{bold}: "Flowchart"
+          Box{columnGap=1,flexDirection="row"}
+            Button{dimColor,label="⧉ source",onPress=fn}
+            Button{dimColor,label="⧉ art",onPress=fn}
+        Box{flexDirection="column"}
+          Text{wrap="truncate-end"}: "┌────────┐   ◇───────◇        ┌──────────┐"
+          Text{wrap="truncate-end"}: "│        │   │       │        │          │"
+          Text{wrap="truncate-end"}: "│ Prompt ├──►│ Tool? │ ├─yes─►│ Run tool │"
+          Text{wrap="truncate-end"}: "│        │   │       │        │     ┬    │"
+          Text{wrap="truncate-end"}: "└────────┘   ◇───┬───◇        └──────────┘"
+          Text{wrap="truncate-end"}: "     ▲───────────┼──────────────────┘"
+          Text{wrap="truncate-end"}: "                 │            ┌──────────┐"
+          Text{wrap="truncate-end"}: "                 │            │          │"
+          Text{wrap="truncate-end"}: "                 └────no─────►│  Answer  │"
+          Text{wrap="truncate-end"}: "                              │          │"
+          Text{wrap="truncate-end"}: "                              └──────────┘"
+      Box{flexDirection="column"}
+        Text
+          Text{bold}: "Pie"
+        Text: "━━━"
+      Box{flexDirection="column"}
+        Box{columnGap=2,flexDirection="row"}
+          Text{bold}: "Time spent"
+          Button{dimColor,label="⧉ source",onPress=fn}
+        Box{flexDirection="row"}
+          Raster{cells=#b0c45e88,columns=20,rows=10}
+        Box{columnGap=2,flexDirection="row",flexWrap="wrap"}
+          Text
+            Text: "■"
+            " "
+            "Coding 45.0%"
+          Text
+            Text: "■"
+            " "
+            "Review 25.0%"
+          Text
+            Text: "■"
+            " "
+            "Meetings 20.0%"
+          Text
+            Text: "■"
+            " "
+            "Docs 10.0%"
+      Box{flexDirection="column"}
+        Text
+          Text{bold}: "Gantt"
+        Text: "━━━━━"
+      Box{flexDirection="column"}
+        Box{columnGap=2,flexDirection="row"}
+          Text{bold}: "Release plan"
+          Box{columnGap=1,flexDirection="row"}
+            Button{dimColor,label="⧉ source",onPress=fn}
+            Button{dimColor,label="⧉ art",onPress=fn}
+        Box{flexDirection="column"}
+          Text{wrap="truncate-end"}: "                10-12                       10-14                       10-16                        10-18                       10-20                   10-22"
+          Text{wrap="truncate-end"}: "───────────────┼┬───────────────────────────┬───────────────────────────┬────────────────────────────┬───────────────────────────┬───────────────────────────┬"
+          Text{wrap="truncate-end"}: "Build          │"
+          Text{wrap="truncate-end"}: "  Core renderer│▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓"
+          Text{wrap="truncate-end"}: "  Diagrams     │                                                                       █████████████████████████████████████████████████████████"
+          Text{wrap="truncate-end"}: "Ship           │"
+          Text{wrap="truncate-end"}: "  Release      │                                                                                                                                ◆"
+      Box{flexDirection="column"}
+        Text
+          Text{bold}: "Bar chart"
+        Text: "━━━━━━━━━"
+      Box{flexDirection="column"}
+        Box{columnGap=2,flexDirection="row"}
+          Text{bold}: "Deploys per week"
+          Button{dimColor,label="⧉ source",onPress=fn}
+        Box{flexDirection="row"}
+          Text{dimColor}: "8 \n  \n  \n  \n  \n  \n  \n  \n  \n0 "
+          Raster{cells=#a60931f5,columns=40,rows=10}
+        Text{dimColor,wrap="truncate-end"}: "     W1      W2      W3      W4      W5"
+      Box{flexDirection="column"}
+        Button{label="▸ Collapsed details",onPress=fn,plain}
+      Box{borderStyle="round",flexDirection="column",paddingX=1}
+        Box{flexDirection="row",justifyContent="space-between"}
+          Text{bold}: "▲ Warning"
+          Button{dimColor,label="⧉ copy",onPress=fn}
+        Box{flexDirection="column",gap=1}
+          Text: "Context above 85% shows a red meter in the band."
