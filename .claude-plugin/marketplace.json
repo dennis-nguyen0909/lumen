@@ -7,7 +7,7 @@
     {
       "name": "lumen",
       "source": "./",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "category": "appearance",
       "description": "Themed markdown, diagrams and charts, usage band, outline pane and dev cards for Claude Code."
     }
