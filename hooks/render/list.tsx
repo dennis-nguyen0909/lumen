@@ -3,6 +3,7 @@ import { styleOf, type Block, type ListItem, type RenderCtx } from '../contracts
 import { withCopyBeside } from './copy'
 import { renderChildren } from './dispatch'
 import { listMarkdown } from './md'
+import { isRtlBlock } from './rtl'
 import { mutedProps, tint, withColumns } from './style'
 import { repeat, strWidth } from './width'
 
@@ -40,6 +41,7 @@ const drawList = (node: Of<'list'>, ctx: RenderCtx, path: string, depth: number)
   const markers = node.items.map(markerOf)
   const markerWidth = markers.reduce((w, m) => Math.max(w, strWidth(m)), 1)
   const inner = withColumns(ctx, markerWidth + 1)
+  const rtl = isRtlBlock(node)
   return (
     <Box flexDirection="column">
       {taskStyle === 'progress' && tasks.length > 0 ? (
@@ -53,13 +55,20 @@ const drawList = (node: Of<'list'>, ctx: RenderCtx, path: string, depth: number)
         const markerProps = isTask ? (isDone ? { ...tint(ctx, tk.success), bold: true } : mutedProps(ctx)) : mutedProps(ctx)
         const base = isDone ? (ctx.theme.isMono ? { dim: true, strike: true } : { dim: true, strike: true, color: tk.muted }) : undefined
         return (
-          <Box flexDirection="row">
-            <Box width={markerWidth + 1} flexShrink={0}>
-              <Text {...markerProps}>{markers[i]}</Text>
-            </Box>
+          <Box flexDirection="row" {...(rtl ? { justifyContent: 'flex-end' as const } : {})}>
+            {rtl ? null : (
+              <Box width={markerWidth + 1} flexShrink={0}>
+                <Text {...markerProps}>{markers[i]}</Text>
+              </Box>
+            )}
             <Box flexDirection="column" flexShrink={1}>
               {renderChildren(item.children, inner, `${path}.${i}`, depth + 1, base, true)}
             </Box>
+            {rtl ? (
+              <Box width={markerWidth + 1} flexShrink={0} justifyContent="flex-end">
+                <Text {...markerProps}>{markers[i]}</Text>
+              </Box>
+            ) : null}
           </Box>
         )
       })}

@@ -17,7 +17,7 @@ describe('block constructs', () => {
   })
 
   test('paragraph with inlines', () => {
-    const b = first('a **b** *c* ~~d~~ `e` [f](http://x.y) ![g](i.png "t") h  \ni <b>j</b> $k$')
+    const b = first('a **b** *c* ~~d~~ `e` [f](http://x.y) ![g](i.png "t") h  \ni <span>j</span> $k$')
     expect(b.type).toBe('paragraph')
     const types = (b as Extract<Block, { type: 'paragraph' }>).children.map((i) => i.type)
     expect(types).toContain('strong')

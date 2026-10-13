@@ -101,12 +101,28 @@ export const charWidth = (cp: number): number => {
   return 1
 }
 
+const isModifier = (cp: number): boolean => cp >= 0x1f3fb && cp <= 0x1f3ff
+
 export const strWidth = (s: string): number => {
   let w = 0
   let prev = 0
+  let joined = false
   for (const ch of s) {
     const cp = ch.codePointAt(0)!
+    if (cp === 0x200d) {
+      joined = prev > 0x7f
+      prev = cp
+      continue
+    }
+    if (joined) {
+      joined = false
+      if (cp > 0x7f) {
+        prev = cp
+        continue
+      }
+    }
     if (cp === 0xfe0f && prev > 0 && charWidth(prev) === 1) w += 1
+    else if (isModifier(cp) && prev > 0x7f && charWidth(prev) === 2) w += 0
     else w += charWidth(cp)
     prev = cp
   }
@@ -116,8 +132,12 @@ export const strWidth = (s: string): number => {
 export const sliceByWidth = (s: string, max: number): [string, string] => {
   let w = 0
   let i = 0
+  let joined = false
   for (const ch of s) {
-    const cw = charWidth(ch.codePointAt(0)!)
+    const cp = ch.codePointAt(0)!
+    let cw = charWidth(cp)
+    if (joined && cp > 0x7f) cw = 0
+    joined = cp === 0x200d
     if (w + cw > max && i > 0) break
     w += cw
     i += ch.length

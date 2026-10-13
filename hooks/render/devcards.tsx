@@ -1,6 +1,8 @@
 import type { RenderNode } from 'claude-code'
 
 import type { RenderCtx } from '../contracts'
+import type { AgentSummary } from '../dev/agents'
+import { agentsChip } from './agents'
 import type { BranchStatus, Danger, HttpResponse, StackFrame, TestSummary } from '../dev'
 import { bar } from '../diagram'
 import { borderProps, mutedProps, tint } from './style'
@@ -112,10 +114,12 @@ export type BandData = {
   contextPercent: number | null
   contextTokens: string | null
   costUsd: number | null
-  limits: { label: string; percent: number; resetsIn: string | null }[]
+  limits: { label: string; percent: number; resetsIn: string | null; burn?: string | null }[]
+  costRate?: string | null
   git: BranchStatus | null
   edits: { files: number; added: number; removed: number }
   notice?: { text: string; level: 'success' | 'warning' | 'danger' } | null
+  agents?: AgentSummary
 }
 
 const levelColor = (ctx: RenderCtx, percent: number): string => {
@@ -142,7 +146,7 @@ export const band = (data: BandData, ctx: RenderCtx, meter: (p: number, w: numbe
         : <Text><Text {...tint(ctx, levelColor(ctx, p))}>{meter(p, narrow ? 8 : 12)} {Math.round(p)}%</Text>{data.contextTokens ? <Text {...mutedProps(ctx)}> of {data.contextTokens.split('/')[1]}</Text> : ''}</Text>}
     </Text>,
   )
-  if (data.costUsd !== null) parts.push(<Text><Text {...mutedProps(ctx)}>cost </Text><Text {...tint(ctx, t.number)}>${data.costUsd.toFixed(2)}</Text></Text>)
+  if (data.costUsd !== null) parts.push(<Text><Text {...mutedProps(ctx)}>cost </Text><Text {...tint(ctx, t.number)}>${data.costUsd.toFixed(2)}</Text>{data.costRate ? <Text {...mutedProps(ctx)}> {data.costRate}</Text> : ''}</Text>)
   for (const l of data.limits) {
     const label = l.label === '5h' ? '5-hour limit' : l.label === '7d' ? 'weekly limit' : l.label
     parts.push(
@@ -150,6 +154,7 @@ export const band = (data: BandData, ctx: RenderCtx, meter: (p: number, w: numbe
         <Text {...mutedProps(ctx)}>{narrow ? l.label : label} </Text>
         <Text {...tint(ctx, levelColor(ctx, l.percent))}>{Math.round(l.percent)}%</Text>
         {l.resetsIn ? <Text {...mutedProps(ctx)}>{narrow ? ` ↻${l.resetsIn}` : ` resets in ${l.resetsIn}`}</Text> : ''}
+        {l.burn ? <Text bold {...tint(ctx, t.warning)}> {l.burn}</Text> : ''}
       </Text>,
     )
   }
@@ -165,6 +170,7 @@ export const band = (data: BandData, ctx: RenderCtx, meter: (p: number, w: numbe
       </Text>,
     )
   }
+  if (data.agents && data.agents.running + data.agents.done + data.agents.failed > 0) parts.push(agentsChip(data.agents, ctx))
   if (data.edits.files > 0) {
     parts.push(
       <Text>

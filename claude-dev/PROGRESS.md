@@ -29,3 +29,8 @@ Gates: tsc · unit 327 · engine 25 · validate · vendor reproducible.
 
 ## Regression gates (2026-10-12)
 Snapshot matrix (2 fixtures x 4 themes x 3 widths + desktop, tests/snapshots) with render invariants, node budget (tests/snapshots/budget.json), CI on ubuntu + macOS. Scripts: `test:unit` `test:engine` `typecheck` `snapshot:update` `vendor:check` `check:comments` `check:versions`.
+
+## Wave 3 (2026-10-13, v0.3.0)
+Research (gap audit + developer usage + own transcript stats) → all P1/P2/P3 items built by 6 parallel agents:
+A subagent tracker/card/pane/chip · B1 tool-row labels (prefix strip, browser grouping, error kinds, new tools) · B2 cards (plan, glab, typecheck, test delta, webfetch, notebook, todo/task, bg, monitor) · C cockpit (spinner suffix, changes card, burn rate, compact instructions, session report, suggestions, PromptHint/SessionMode, status fallback) · D1 content (size guard, summary, lang guess, JSON tree, LaTeX, HTML, RTL, emoji width) · D2 diagrams (quadrant, journey, kanban, packet, sankey, requirement, block, radar, treemap, horizontal xychart).
+Gates: tsc · unit 596 · engine 29 · validate · vendor reproducible. Not yet eyeballed in a live terminal.

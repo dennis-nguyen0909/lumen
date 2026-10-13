@@ -1,6 +1,7 @@
 import type { AlertKind, Block, Inline, ListItem } from '../contracts'
 import type { MdNode } from '../vendor/mdast'
 import { fromMarkdown } from '../vendor/mdast'
+import { foldInlineHtml } from './html'
 import { isTex, texToUnicode } from './tex'
 
 const ALERT_RE = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*\n?/i
@@ -237,7 +238,7 @@ export function convertInlines(nodes: MdNode[], ctx: Ctx): Inline[] {
     if (Array.isArray(inline)) out.push(...inline)
     else out.push(inline)
   }
-  return out
+  return foldInlineHtml(out)
 }
 
 function convertInline(node: MdNode, ctx: Ctx): Inline | Inline[] | null {

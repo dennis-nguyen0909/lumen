@@ -25,6 +25,19 @@ const DIAGRAM_LANGS = new Set([
   'mindmap',
   'gitgraph',
   'sparkline',
+  'quadrantchart',
+  'kanban',
+  'packet',
+  'packet-beta',
+  'sankey',
+  'sankey-beta',
+  'requirementdiagram',
+  'block',
+  'block-beta',
+  'radar',
+  'radar-beta',
+  'treemap',
+  'treemap-beta',
 ])
 
 export const isDiagramLang = (lang: string | null): boolean => lang !== null && DIAGRAM_LANGS.has(lang.toLowerCase())
@@ -61,6 +74,8 @@ const KIND_TITLES: Record<string, string> = {
   pie: 'Pie chart', gantt: 'Gantt chart', xychart: 'Chart', 'xychart-beta': 'Chart', timeline: 'Timeline', mindmap: 'Mind map', gitgraph: 'Git graph',
   graph: 'Flowchart', flowchart: 'Flowchart', sequencediagram: 'Sequence diagram', statediagram: 'State diagram', 'statediagram-v2': 'State diagram',
   classdiagram: 'Class diagram', erdiagram: 'ER diagram', chart: 'Chart', sparkline: 'Sparkline',
+  quadrantchart: 'Quadrant chart', journey: 'User journey', kanban: 'Kanban board', packet: 'Packet', 'packet-beta': 'Packet', sankey: 'Sankey', 'sankey-beta': 'Sankey',
+  requirementdiagram: 'Requirements', block: 'Blocks', 'block-beta': 'Blocks', radar: 'Radar', 'radar-beta': 'Radar', treemap: 'Treemap', 'treemap-beta': 'Treemap',
 }
 
 export const kindTitle = (node: CodeBlock): string => {

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>lumen agents</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+.term{--lh:17px;font-family:"JetBrains Mono","SF Mono",Menlo,Monaco,Consolas,"DejaVu Sans Mono","Liberation Mono",monospace;font-size:14px;line-height:var(--lh);font-variant-ligatures:none;font-kerning:none;white-space:pre-wrap;-webkit-font-smoothing:antialiased;tab-size:4}
+.term .b{display:flex;min-width:0;position:relative}
+.term .t{min-width:0;white-space:pre-wrap;word-break:break-word}
+.term .tr{white-space:pre;overflow:hidden;text-overflow:ellipsis}
+.term .s{white-space:pre-wrap}
+.term .g{display:inline-block;width:1ch;text-align:center;font-style:normal;overflow:visible;white-space:pre;vertical-align:top;height:var(--lh)}
+.term .g2{width:2ch}
+.term .bd::before{content:"";position:absolute;left:.5ch;right:.5ch;top:calc(var(--lh)/2);bottom:calc(var(--lh)/2);border:1px solid var(--bc,currentColor);border-radius:6px;pointer-events:none}
+.term .bd-bold::before{border-width:2px}
+.term .bd-double::before{border-width:3px;border-style:double;border-radius:2px}
+.term .bd-single::before,.term .bd-classic::before{border-radius:1px}
+.term .btn{white-space:pre}
+.term .code{display:block;min-width:0;width:100%}
+.term .dl{white-space:pre-wrap;min-height:var(--lh)}
+.term .gut{opacity:.45;display:inline-block;width:4ch;white-space:pre}
+.term .mk{display:inline-block;width:2ch;white-space:pre;text-align:left}
+.term .raster{display:block}
+.term .rr{display:flex;height:var(--lh);white-space:pre}
+.term .c{display:inline-block;height:var(--lh);font-style:normal;overflow:hidden;white-space:pre;flex:none}
+.term .svg svg{max-width:100%;height:auto}
+
+body{min-height:100vh;padding:28px;background:linear-gradient(135deg,#3b4262 0%,#232840 55%,#171a2b 100%);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.win{width:max-content;border-radius:10px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.08)}
+.bar{height:34px;display:flex;align-items:center;padding:0 14px;position:relative}
+.dots{display:flex;gap:8px}
+.dots i{width:12px;height:12px;border-radius:50%;display:block}
+.ttl{position:absolute;left:0;right:0;text-align:center;font-size:12.5px;letter-spacing:.2px;pointer-events:none}
+.pad{padding:14px 18px 18px}
+</style></head>
+<body>
+<div class="win" id="win" data-scene="agents">
+<div class="bar" style="background:#2c2d37;color:#98989d"><div class="dots"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div><div class="ttl">claude — /lumen agents</div></div>
+<div class="pad" style="background:#1a1b26"><div class="term" style="width:116ch;background:#1a1b26;color:#c0caf5"><div class="b" style="flex-direction:row;height:calc(44 * var(--lh))"><div class="b" style="flex-direction:column;width:64ch"><div class="b" style="flex-direction:column"><div class="b bd bd-round" style="flex-direction:row;padding-top:calc(0 * var(--lh) + var(--lh));padding-bottom:calc(0 * var(--lh) + var(--lh));padding-left:calc(1 * 1ch + 1ch);padding-right:calc(1 * 1ch + 1ch);align-self:flex-start;--bc:#bb9af7"><div class="b" style="flex-direction:column"><div class="t" style="color:#7aa2f7">fix the flaky login test, use agents in parallel</div></div></div><div class="t"> </div><div class="b" style="flex-direction:row"><div class="b" style="flex-direction:row;flex-shrink:0;width:2ch"><div class="t" style="color:#bb9af7;font-weight:700"><i class="g">●</i></div></div><div class="b" style="flex-direction:column;flex-shrink:1"><div class="b" style="flex-direction:column;column-gap:1ch;row-gap:calc(1 * var(--lh))"><div class="t">I split the work across five agents and will merge their results.</div></div></div></div><div class="t"> </div><div class="b" style="flex-direction:column"><div class="t tr"><span style="color:#e0af68">▌</span><span style="color:#bb9af7;font-weight:700"> <i class="g">◆</i> general-purpose</span><span> · Fix the token refresh race </span><span style="color:#9ece6a;font-weight:700"><i class="g">✓</i></span></div><div class="t tr" style="color:#7982b4">  2m 31s · 91k tokens · 41 tools · +120 <i class="g">−</i>8 · 9 reads · 12 bash · <i class="g">⎇</i> fix/refresh-race</div><div class="b" style="flex-direction:row;column-gap:1ch"><div class="t tr" style="color:#7982b4">  Serialized refresh with a single in-flight promise; 12/12 tests pass.</div><span class="btn plain">more</span></div></div><div class="t"> </div><div class="b" style="flex-direction:column"><div class="t tr"><span style="color:#7dcfff">▌</span><span style="color:#bb9af7;font-weight:700"> <i class="g">◆</i> researcher</span><span> · Compare retry libraries </span><span style="color:#f7768e;font-weight:700"><i class="g">✗</i></span></div><div class="t tr" style="color:#7982b4">  36s</div><div class="b" style="flex-direction:row;column-gap:1ch"><div class="t tr" style="color:#7982b4">  WebFetch timed out</div><span class="s"></span></div></div><div class="t"> </div><div class="b bd bd-round" style="flex-direction:column;padding-top:calc(0 * var(--lh) + var(--lh));padding-bottom:calc(0 * var(--lh) + var(--lh));padding-left:calc(1 * 1ch + 1ch);padding-right:calc(1 * 1ch + 1ch);--bc:#f7768e"><div class="b" style="flex-direction:row;justify-content:space-between"><div class="t" style="color:#bb9af7;font-weight:700">Plan</div><div class="t" style="color:#f7768e;font-weight:700"><i class="g">✗</i> rejected</div></div><div class="t" style="color:#7982b4">revise and propose again</div><div class="b" style="flex-direction:row"><div class="b" style="flex-direction:row;flex-shrink:0;width:2ch"><div class="t" style="color:#bb9af7;font-weight:700"><i class="g">●</i></div></div><div class="b" style="flex-direction:column;flex-shrink:1"><div class="b" style="flex-direction:column;column-gap:1ch;row-gap:calc(1 * var(--lh))"><div class="b" style="flex-direction:column"><div class="t"><span style="color:#7aa2f7;font-weight:700">Session rewrite</span></div><div class="t" style="color:#3b4261">━━━━━━━━━━━━━━━</div></div><div class="b" style="flex-direction:column"><div class="b" style="flex-direction:row"><div class="b" style="flex-direction:row;flex-shrink:0;width:3ch"><div class="t" style="color:#7982b4">1.</div></div><div class="b" style="flex-direction:column;flex-shrink:1"><div class="b" style="flex-direction:column"><div class="t">Extract refresh into <span style="color:#bb9af7">src/auth/refresh.ts</span></div></div></div></div><div class="b" style="flex-direction:row"><div class="b" style="flex-direction:row;flex-shrink:0;width:3ch"><div class="t" style="color:#7982b4">2.</div></div><div class="b" style="flex-direction:column;flex-shrink:1"><div class="b" style="flex-direction:column"><div class="t">Replace retry wrapper</div></div></div></div><div class="b" style="flex-direction:row"><div class="b" style="flex-direction:row;flex-shrink:0;width:3ch"><div class="t" style="color:#7982b4">3.</div></div><div class="b" style="flex-direction:column;flex-shrink:1"><div class="b" style="flex-direction:column"><div class="t">Migrate callers in <span style="color:#bb9af7">src/api/*.ts</span></div></div></div></div></div></div></div></div><div class="t tr"><span style="color:#7982b4">3 steps</span><span style="color:#7982b4"> · </span><span><span style="color:#73daca">src/auth/refresh.ts</span></span></div></div><div class="t"> </div><div class="b" style="flex-direction:column"><div class="b" style="flex-direction:row;column-gap:2ch"><span class="btn plain"><i class="g">▸</i> Changes this turn · 3 files · +18 <i class="g">−</i>4</span><span class="btn plain">copy paths</span></div><div class="b" style="flex-direction:row"><div class="t" style="color:#9ece6a">  +12</div><div class="t" style="color:#f7768e">   <i class="g">−</i>3 </div><div class="t" style="color:#bb9af7"><i class="g">▮</i><i class="g">▮</i><i class="g">▮</i><i class="g">▮</i></div><div class="t" style="color:#7982b4"> </div><div class="t">src/auth/retry.ts</div><span class="s"></span></div><div class="b" style="flex-direction:row"><div class="t" style="color:#9ece6a">   +6</div><div class="t" style="color:#f7768e">   <i class="g">−</i>1 </div><div class="t" style="color:#bb9af7"><i class="g">▮</i><i class="g">▮</i></div><div class="t" style="color:#7982b4"><i class="g">▯</i><i class="g">▯</i> </div><div class="t">tests/login.spec.ts</div><span class="s"></span></div><div class="b" style="flex-direction:row"><div class="t" style="color:#e0af68">  via shell </div><div class="t" style="color:#7982b4">     </div><div class="t">dist/</div></div></div><div class="t"> </div><div class="t"><span style="color:#bb9af7"><i class="g">✻</i> </span><span style="color:#7982b4">Coordinating<i class="g">…</i> · 3m 10s · $0.42 · step 7 · 18 tools · 2 agents</span></div></div></div><div class="b" style="flex-direction:row;width:1ch"><div class="t" style="color:#3b4261">│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│</div></div><div class="b" style="flex-direction:column;width:50ch;height:calc(44 * var(--lh))"><div class="t"><span style="color:#bb9af7;font-weight:700">lumen · agents</span><span style="color:#7982b4">  (/lumen agents)</span></div><div class="b" style="flex-direction:column;flex-grow:1;padding-left:calc(1 * 1ch);padding-right:calc(1 * 1ch);width:100%;height:100%;background:#1a1b26"><div class="b" style="flex-direction:row;margin-top:calc(1 * var(--lh))"><div class="t" style="color:#bb9af7;font-weight:700">Agents · 5 </div><div class="t" style="color:#7982b4">─────────────────────────────────────</div></div><div class="t" style="color:#7982b4">2 running · 2 done · 1 failed · 139k tokens</div><div class="b" style="flex-direction:column"><div class="b" style="flex-direction:row"><div class="t"></div><div class="t" style="color:#f7768e">▌</div><div class="t" style="color:#7dcfff;font-weight:700"> » 3m 02s </div><span class="btn plain">Update the API docs</span><span class="s"></span></div><div class="t" style="color:#7982b4">   general-purpose</div></div><div class="b" style="flex-direction:column"><div class="b" style="flex-direction:row"><div class="t"></div><div class="t" style="color:#7aa2f7">▌</div><div class="t" style="color:#7dcfff;font-weight:700"> <i class="g">◌</i> 3m 04s </div><span class="btn plain">Plan the session rewrite</span><span class="s"></span></div><div class="t" style="color:#7982b4">   Plan</div></div><div class="b" style="flex-direction:column"><div class="b" style="flex-direction:row"><div class="t"></div><div class="t" style="color:#7dcfff">▌</div><div class="t" style="color:#f7768e;font-weight:700"> <i class="g">✗</i> </div><span class="btn plain">Compare retry libraries</span><span class="s"></span></div><div class="t" style="color:#7982b4">   researcher · 36s</div></div><div class="b" style="flex-direction:column"><div class="b" style="flex-direction:row"><div class="t"></div><div class="t" style="color:#e0af68">▌</div><div class="t" style="color:#9ece6a;font-weight:700"> <i class="g">✓</i> </div><span class="btn plain">Fix the token refresh race</span><span class="s"></span></div><div class="t" style="color:#7982b4">   general-purpose · 2m 31s · 91k tokens · 41<i class="g">…</i></div></div><div class="b" style="flex-direction:column"><div class="b" style="flex-direction:row"><div class="t"></div><div class="t" style="color:#73daca">▌</div><div class="t" style="color:#9ece6a;font-weight:700"> <i class="g">✓</i> </div><span class="btn plain">Map the auth module</span><span class="s"></span></div><div class="t" style="color:#7982b4">   Explore · 1m 12s · 48k tokens · 23 tools</div></div><div class="t"> </div><div class="t" style="color:#7982b4">press a row to copy its report</div></div></div></div></div></div>
+</div>
+</body></html>

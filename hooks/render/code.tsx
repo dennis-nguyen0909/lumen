@@ -3,7 +3,8 @@ import type { Block, RenderCtx } from '../contracts'
 import { isDiagramLang, renderDiagram } from './diagram'
 import { styleOf } from '../contracts'
 import { codeRows, diffRows, parseDiff } from './codeView'
-import { canonicalLang } from './highlight'
+import { canonicalLang, guessLang } from './highlight'
+import { jsonForFence, renderJsonTree } from './json'
 import { mutedProps, tint } from './style'
 
 type CodeBlock = Extract<Block, { type: 'code' }>
@@ -28,6 +29,12 @@ export const renderCode = (node: CodeBlock, ctx: RenderCtx, path: string): Rende
   const lines = splitLines(node.value)
   const count = lines.length
   const key = codeKey(ctx, path)
+  const guessed = node.lang || node.isOpen ? null : guessLang(node.value)
+  const lang = node.lang ?? guessed
+  if ((canonicalLang(lang) === 'json' || guessed === 'json') && !node.isOpen) {
+    const tree = jsonForFence(node.value, count)
+    if (tree) return renderJsonTree(node.value, tree, ctx, key, guessed ? '~json' : 'json')
+  }
   const expanded = ctx.folded.has(key)
   const foldable = buttons && !node.isOpen && count > FOLD_OVER
   const folded = foldable && !expanded
@@ -35,22 +42,28 @@ export const renderCode = (node: CodeBlock, ctx: RenderCtx, path: string): Rende
   const source = folded ? shown.join('\n') : node.value
   const own = styleOf(ctx).codeHighlight === 'lumen'
   const body = own
-    ? canonicalLang(node.lang) === 'diff'
+    ? canonicalLang(lang) === 'diff'
       ? diffRows(parseDiff(shown), null, ctx)
-      : codeRows(shown, node.lang, ctx, count > LINE_NUMBERS_OVER ? String(count).length : 0)
+      : codeRows(shown, lang, ctx, count > LINE_NUMBERS_OVER ? String(count).length : 0)
     : null
   const codeProps = {
     source,
-    ...(node.lang ? { language: node.lang } : {}),
+    ...(lang ? { language: lang } : {}),
     ...(count > LINE_NUMBERS_OVER ? { startLine: 1 } : {}),
   }
   return (
     <Box flexDirection="column">
       <Box flexDirection="row" justifyContent="space-between">
         <Text>
-          <Text bold {...tint(ctx, ctx.theme.tokens.accent)}>
-            {node.lang ?? 'text'}
-          </Text>
+          {guessed ? (
+            <Text dimColor {...mutedProps(ctx)}>
+              {`~${guessed}`}
+            </Text>
+          ) : (
+            <Text bold {...tint(ctx, ctx.theme.tokens.accent)}>
+              {node.lang ?? 'text'}
+            </Text>
+          )}
           <Text {...mutedProps(ctx)}>
             {' · '}
             {count} {count === 1 ? 'line' : 'lines'}

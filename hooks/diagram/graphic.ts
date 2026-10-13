@@ -466,6 +466,7 @@ const drawGraphicUncached = (lang: string, source: string, columns: number, surf
       if (!pie) return null
       return terminal ? rasterPie(pie, columns, palette) : svgPie(pie, palette)
     }
+    if (kind === 'xychart' && /^\s*xychart(-beta)?\s+horizontal\b/im.test(source)) return null
     const model = kind === 'xychart' ? parseXY(source) : kind === 'chart' || kind === 'sparkline' ? parseQuick(kind, source) : null
     if (!model) return null
     return terminal ? rasterXY(model, columns, palette) : svgXY(model, palette)

@@ -8,15 +8,25 @@ import { renderInline } from './inline'
 import { renderList } from './list'
 import { renderFootnotes, renderHtml, renderMath, renderRule } from './misc'
 import { renderQuote } from './quote'
+import { isRtlBlock, mirrorTable } from './rtl'
 import type { Base } from './style'
 import { renderTable } from './table'
+
+const rtlRow = (node: RenderNode, ctx: RenderCtx): RenderNode => {
+  const { Box } = ctx.el
+  return (
+    <Box width={ctx.columns} justifyContent="flex-end">
+      {node}
+    </Box>
+  )
+}
 
 export const renderBlock = (block: Block, ctx: RenderCtx, path: string, depth: number, base?: Base): RenderNode => {
   switch (block.type) {
     case 'heading':
-      return renderHeading(block, ctx)
+      return isRtlBlock(block) ? rtlRow(renderHeading(block, ctx), ctx) : renderHeading(block, ctx)
     case 'paragraph':
-      return renderInline(block.children, ctx, base)
+      return isRtlBlock(block) ? rtlRow(renderInline(block.children, ctx, base), ctx) : renderInline(block.children, ctx, base)
     case 'code':
       return renderCode(block, ctx, path)
     case 'quote':
@@ -26,7 +36,7 @@ export const renderBlock = (block: Block, ctx: RenderCtx, path: string, depth: n
     case 'list':
       return renderList(block, ctx, path, depth)
     case 'table':
-      return renderTable(block, ctx, path)
+      return renderTable(isRtlBlock(block) ? mirrorTable(block) : block, ctx, path)
     case 'rule':
       return renderRule(ctx)
     case 'details':

@@ -1,5 +1,7 @@
 import type { RenderNode } from 'claude-code'
 import type { Block, Inline, RenderCtx } from '../contracts'
+import { texIsComplete, texToUnicode } from '../parse/tex'
+import { styleOf } from '../contracts'
 import { mutedBase, mutedProps, superscript, type NoteCtx } from './style'
 import { renderChildren } from './dispatch'
 import { repeat } from './width'
@@ -12,17 +14,40 @@ export const renderRule = (ctx: RenderCtx): RenderNode => {
 }
 
 export const renderMath = (node: Of<'math'>, ctx: RenderCtx): RenderNode => {
-  const { Box, Text, Code } = ctx.el
+  const { Box, Text, Code, Button } = ctx.el
+  const unicode = texToUnicode(node.value.trim())
+  const copy = styleOf(ctx).copyButtons ? (
+    <Button key={`${ctx.messageId}:math:${node.value.length}:copy`} dimColor label="⧉ copy tex" onPress={() => ctx.onCopy(node.value)} />
+  ) : null
+  if (!texIsComplete(unicode) || unicode.trim() === '') {
+    return (
+      <Box flexDirection="column">
+        <Box flexDirection="row" justifyContent="space-between">
+          <Text {...mutedProps(ctx)}>math</Text>
+          {copy}
+        </Box>
+        <Code language="latex" source={node.value} />
+      </Box>
+    )
+  }
   return (
     <Box flexDirection="column">
-      <Text {...mutedProps(ctx)}>math</Text>
-      <Code language="latex" source={node.value} />
+      <Box flexDirection="row" justifyContent="space-between">
+        <Text {...mutedProps(ctx)}>math</Text>
+        {copy}
+      </Box>
+      <Box flexDirection="column" alignItems="center" width={ctx.columns}>
+        {unicode.split('\n').map(line => (
+          <Text italic>{line}</Text>
+        ))}
+      </Box>
     </Box>
   )
 }
 
 export const renderHtml = (node: Of<'html'>, ctx: RenderCtx): RenderNode => {
   const { Text } = ctx.el
+  if (/^\s*<br\s*\/?>\s*$/i.test(node.value)) return <Text> </Text>
   return <Text {...mutedProps(ctx)}>{node.value}</Text>
 }
 

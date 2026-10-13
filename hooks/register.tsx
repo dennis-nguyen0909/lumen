@@ -8,7 +8,7 @@ import type { Bookmark, BranchStatus, TermEnv, TestSummary } from './dev'
 import { drawDiagram, drawGraphic } from './diagram'
 import { DEMO, HELP, HINT } from './help'
 import { parse } from './parse'
-import { copyReplyButton, copyReplyRule, isNarration, renderBlocks, renderReply } from './render'
+import { copyReplyButton, copyReplyRule, isNarration, jsonOutputCard, renderBlocks, renderReply, renderSummary } from './render'
 import { band, dangerRow, httpCard, outline, paneFrame, sectionHeader, stackCard, testCard, themeGallery, turnFooter } from './render/devcards'
 import type { OutlineFile, OutlineTurn } from './render/devcards'
 import { renderLinear } from './render/linear'
@@ -18,11 +18,26 @@ import { quietGroup, toolCallRow, toolGroupRow } from './render/toolgroup'
 import type { ToolStyle } from './render/toolgroup'
 import { clockSuffix, promptBubble } from './render/prompt'
 import type { PromptStyle } from './render/prompt'
+import { onAgentResult, onSpawn, onSpawned, onTaskNotification, onToolCall, summarize as summarizeAgents } from './dev/agents'
+import type { AgentRun } from './dev/agents'
+import { agentCard, agentsChip, agentsPane, taskNotificationRow } from './render/agents'
+import { burnRate, costBurn, costRateText, burnChipData, pushSample } from './dev/burn'
+import type { CostSample, UsageSample } from './dev/burn'
+import { accumulateChanges } from './dev/changes'
+import type { TurnChange } from './dev/changes'
+import { compactInstructions, compactKept, compactNoticeText } from './dev/compact'
+import { lumenModeBadge, nextSuggestions, promptTail, sessionReport, spinnerSuffix, statusText } from './dev/session'
+import { changesCard } from './render/cockpit'
+import { bgTaskBadge, deltaChip, glabCard, monitorBadge, notebookCellCard, planCard, taskRow, todoCard, typecheckCard, webFetchCard } from './render/toolcards'
+import { isGlabCommand, parseGlab } from './dev/glab'
+import { parseTypecheck } from './dev/typecheck'
+import { testDelta } from './dev/testDelta'
 import { PRESETS, PRESET_NAMES, overridesFromOptions, resolveTheme } from './theme'
 import type { ResolvedTheme } from './theme'
 
 const PANE = 'lumen-outline'
 const SEARCH = 'lumen-search'
+const AGENTS = 'lumen-agents'
 
 const bandHidden = atom({ plugin: 'lumen', key: 'bandHidden' } as const, false)
 const expanded = atom({ plugin: 'lumen', key: 'expanded' } as const, [] as string[])
@@ -32,8 +47,9 @@ const searchQuery = atom({ plugin: 'lumen', key: 'searchQuery' } as const, '')
 const bookmarks = atom({ plugin: 'lumen', key: 'bookmarks' } as const, [] as Bookmark[])
 const sent = atom({ plugin: 'lumen', key: 'sent' } as const, [] as { text: string; at: number }[])
 const turnEnds = atom({ plugin: 'lumen', key: 'turnEnds' } as const, [] as { durationMs: number; at: number }[])
+const agents = atom({ plugin: 'lumen', key: 'agents' } as const, [] as unknown[])
 const notice = atom({ plugin: 'lumen', key: 'notice' } as const, null as { text: string; level: 'success' | 'warning' | 'danger'; until: number } | null)
-const turnNotes = atom({ plugin: 'lumen', key: 'turnNotes' } as const, [] as { durationMs: number; summary: string }[])
+const turnNotes = atom({ plugin: 'lumen', key: 'turnNotes' } as const, [] as { durationMs: number; summary: string; changes?: TurnChange[] }[])
 
 type TurnAcc = { edits: Map<string, { added: number; removed: number }>; commands: { command: string; isError: boolean }[]; tests: TestSummary | null; costAtStart: number | null }
 
@@ -90,6 +106,16 @@ let lastPercent = 0
 let turnStart = 0
 let acc: TurnAcc = { edits: new Map(), commands: [], tests: null, costAtStart: null }
 let isLinear = false
+let usageSamples: UsageSample[] = []
+let costSamples: CostSample[] = []
+let turnChanges: TurnChange[] = []
+let sessionChanges: TurnChange[] = []
+let turnStats = { startedAt: 0, steps: 0, tools: 0, costAtStart: 0 }
+let lastError: string | undefined
+let sessionStartedAt = 0
+const lastTestsByCommand = new Map<string, TestSummary>()
+let turnCount = 0
+let agentsRun = 0
 let graphicsOn = true
 let places = { root: '', home: '' }
 let toolStyle: ToolStyle = 'chat'
@@ -160,11 +186,12 @@ const ctxFor = async ($: EngineInterface, e: { surface: RenderSurface; component
   }
 }
 
-const drawMarkdown = (text: string, ctx: RenderCtx, withCopy: boolean, reply?: { isFirstOfReply: boolean }): RenderElement | null => {
+const drawMarkdown = (text: string, ctx: RenderCtx, withCopy: boolean, reply?: { isFirstOfReply: boolean; isSummary?: boolean }): RenderElement | null => {
   const blocks = parse(text)
   if (blocks.length === 0) return null
   const { Box, Text } = ctx.el
   if (ctx.isLinear) return asElement(renderLinear(blocks, ctx), ctx)
+  if (reply?.isSummary) return asElement(renderSummary(blocks, ctx), ctx)
   if (reply && toolStyle === 'tree-bold' && isNarration(blocks)) return <Text bold>{text.trim()}</Text>
   const body = reply ? renderReply(blocks, ctx, reply) : renderBlocks(blocks, ctx)
   const worthCopy = withCopy && renderStyle.copyButtons && copyReplyRule(blocks, text) !== null && text.length >= 400 && blocks.some(b => b.type === 'code' || b.type === 'table')
@@ -182,6 +209,14 @@ const refreshGit = async ($: EngineInterface) => {
   const ran = await $.process.run(['git', '-C', cwd, 'status', '--porcelain=v2', '--branch'], { timeoutMs: 3000 }).catch(() => null)
   const status = ran && ran.exitCode === 0 ? parseBranchStatus(ran.stdout) : null
   await update($, git, () => status)
+}
+
+async function readRuns($: EngineInterface): Promise<AgentRun[]> {
+  return (await read($, agents)) as AgentRun[]
+}
+
+async function updateRuns($: EngineInterface, change: (runs: AgentRun[]) => AgentRun[]) {
+  await update($, agents, list => change(list as AgentRun[]) as unknown[])
 }
 
 async function showNotice($: EngineInterface, text: string, level: 'success' | 'warning' | 'danger') {
@@ -293,6 +328,7 @@ export const register: Register = async (on, options) => {
   on('session.start', async ($, e, next) => {
     await loadTheme($, String(options.theme ?? ''))
     await refreshPlaces($)
+    sessionStartedAt = await $.clock.now()
     await $.command.register({ name: 'lumen', description: 'outline, search, setup, export, band, theme, copy, save, explain, handoff, demo', argumentHint: '[outline|search|setup|export|band|theme|copy|save|explain|handoff|demo]' })
     void refreshGit($)
     $.clock.every(15000, () => void refreshGit($))
@@ -305,6 +341,10 @@ export const register: Register = async (on, options) => {
     const [sub = '', ...rest] = parts
     if (sub === '' || sub === 'help') return { text: HELP }
     if (sub === 'demo') return { text: DEMO }
+    if (sub === 'agents') {
+      await $.ui.open({ id: AGENTS, title: 'lumen · agents' })
+      return { text: 'Agents pane opened.' }
+    }
     if (sub === 'outline') {
       await $.ui.open({ id: PANE, title: 'lumen · outline' })
       return { text: 'outline pane opened.' }
@@ -383,6 +423,56 @@ export const register: Register = async (on, options) => {
     return { text: HELP }
   })
 
+  on('turn.start', async ($, e, next) => {
+    turnChanges = []
+    turnCount++
+    turnStats = { startedAt: await $.clock.now(), steps: 0, tools: 0, costAtStart: (await $.session.usage()).cost?.usd ?? 0 }
+    return next(e)
+  })
+
+  on('turn.step', async function* ($, e, next) {
+    if (e.agentId === undefined) turnStats.steps++
+    return yield* next(e)
+  })
+
+  on('session.compact', async ($, e, next) => {
+    const state = {
+      files: sessionChanges.map(c => ({ file: c.file, added: c.added, removed: c.removed })),
+      failingTests: acc.tests ? acc.tests.failures.map(f => f.name) : [],
+      lastError,
+      openSteps: [],
+      background: (await readRuns($)).filter(r => r.status === 'running' || r.status === 'background').map(r => r.description),
+    }
+    const extra = compactInstructions(state)
+    const text = compactNoticeText(e.trigger, compactKept(state))
+    await showNotice($, text, 'warning')
+    lastPercent = 0
+    return next(extra ? { ...e, instructions: [e.instructions, extra].filter(Boolean).join('\n\n') } : e)
+  })
+
+  on('session.end', async ($, e, next) => {
+    if (e.reason === 'clear' && turnCount > 0) {
+      const tests = acc.tests ? { passed: acc.tests.passed, failed: acc.tests.failed } : null
+      const report = sessionReport({ startedAt: sessionStartedAt, endedAt: await $.clock.now(), turns: turnCount, costUsd: (await $.session.usage()).cost?.usd ?? 0, files: sessionChanges.map(c => ({ file: c.file, added: c.added, removed: c.removed })), tests, agentsRun })
+      $.ui.toast(report.split('\n').filter(Boolean).slice(0, 3).join(' · '), { timeoutMs: 8000 })
+    }
+    sessionChanges = []
+    turnCount = 0
+    return next(e)
+  })
+
+  on('agent.spawn', async ($, e, next) => {
+    agentsRun++
+    const now = await $.clock.now()
+    await updateRuns($, runs => onSpawn(runs, { tool_use_id: e.tool_use_id, description: e.description, subagentType: e.subagentType, model: e.model, background: e.background, parentAgentId: e.parentAgentId }, now))
+    const result = await next(e)
+    if (result.agentId) {
+      const agentId = result.agentId
+      await updateRuns($, runs => onSpawned(runs, e.tool_use_id, agentId))
+    }
+    return result
+  })
+
   on('prompt.submit', async ($, e, next) => {
     if (e.origin.kind === 'composer' || e.origin.kind === 'bridge') {
       turnStart = await $.clock.now()
@@ -400,7 +490,25 @@ export const register: Register = async (on, options) => {
     const input = e as unknown as Record<string, unknown>
     const tool = String(e.tool)
     if (typeof input.tool_use_id === 'string') rememberInput(input.tool_use_id, input)
+    if (typeof input.agentId === 'string') {
+      const agentId = input.agentId
+      void updateRuns($, runs => onToolCall(runs, agentId))
+    }
     const ran = await next(e)
+    if (input.agentId === undefined) turnStats.tools++
+    if (ran.deny === undefined && ran.isError !== true && input.agentId === undefined) {
+      turnChanges = accumulateChanges(turnChanges, tool, input)
+      sessionChanges = accumulateChanges(sessionChanges, tool, input)
+    }
+    if (ran.isError === true) {
+      const headline = errorHeadline(stripAnsi(outputText(ran.result ?? ran.text)))
+      if (headline) lastError = headline
+    }
+    if (tool === 'Agent' && typeof input.tool_use_id === 'string') {
+      const id = input.tool_use_id
+      const now = await $.clock.now()
+      await updateRuns($, runs => onAgentResult(runs, id, ran.result ?? ran.text, now, ran.isError === true))
+    }
     if (ran.deny !== undefined) return ran
     const stats = editStats(tool, input)
     if (stats && typeof input.file_path === 'string' && !ran.isError) {
@@ -431,7 +539,18 @@ export const register: Register = async (on, options) => {
       costUsd: cost !== undefined && acc.costAtStart !== null ? cost - acc.costAtStart : undefined,
       durationMs: 0,
     })
-    await update($, turnNotes, list => [...list, { durationMs: e.durationMs, summary }].slice(-100))
+    const changes = turnChanges
+    await update($, turnNotes, list => [...list, { durationMs: e.durationMs, summary, changes }].slice(-100))
+    const failing = acc.tests ? acc.tests.failures.map(f => f.name) : []
+    if (failing.length > 0 || (acc.commands.some(c => c.isError) && lastError)) {
+      const [first] = nextSuggestions({ failingTests: failing, lastError, hasEdits: changes.length > 0 })
+      if (first) void $.prompt.suggest({ text: first }).catch(() => undefined)
+    }
+    const surfaces = await $.session.surfaces().catch(() => [] as string[])
+    if (!surfaces.includes('terminal') && !surfaces.includes('desktop')) {
+      const u = await $.session.usage()
+      $.ui.status(statusText({ contextPercent: u.context.percent ?? null, costUsd: u.cost?.usd ?? null, limits: u.rateLimits.map(l => ({ label: limitLabel(l.kind), percent: l.percentUsed })), git: await read($, git), edits: { files: sessionChanges.length, added: sessionChanges.reduce((a, c) => a + c.added, 0), removed: sessionChanges.reduce((a, c) => a + c.removed, 0) } }))
+    }
     if (clockMode !== 'off') {
       const at = await $.clock.now()
       await update($, turnEnds, list => withRecord(list, { durationMs: e.durationMs, at }))
@@ -446,6 +565,9 @@ export const register: Register = async (on, options) => {
   })
 
   on('session.measure', async ($, e, next) => {
+    const at = await $.clock.now()
+    for (const l of e.rateLimits) usageSamples = pushSample(usageSamples, { at, percent: l.percentUsed, kind: l.kind })
+    if (e.cost) costSamples = pushSample(costSamples, { at, usd: e.cost.usd })
     const percent = e.context.percent
     if (percent !== undefined && e.changed.includes('context')) {
       for (const level of contextAlerts(lastPercent, percent)) {
@@ -461,7 +583,7 @@ export const register: Register = async (on, options) => {
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     try {
       const ctx = await ctxFor($, e)
-      return drawMarkdown(e.props.text, ctx, true, { isFirstOfReply: e.props.isFirstOfReply }) ?? next(e)
+      return drawMarkdown(e.props.text, ctx, true, { isFirstOfReply: e.props.isFirstOfReply, isSummary: e.props.isSummary === true }) ?? next(e)
     } catch {
       return next(e)
     }
@@ -492,6 +614,17 @@ export const register: Register = async (on, options) => {
   on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
     const style = String(options.promptStyle ?? 'bubble') as PromptStyle
     const kind = e.props.origin.kind
+    if (e.props.task && !isLinear && !e.props.isExpanded) {
+      const task = e.props.task
+      const text = e.props.text
+      const runs = await readRuns($)
+      const run = runs.find(r => (task.id !== undefined && r.agentId === task.id) || (task.toolUseId !== undefined && r.toolUseId === task.toolUseId) || r.id === task.toolUseId)
+      if (run && (run.status === 'running' || run.status === 'background')) {
+        $.clock.after(0, () => void $.clock.now().then(now => updateRuns($, list => onTaskNotification(list, task, text, now))))
+      }
+      const ctx = await ctxFor($, e)
+      return asElement(taskNotificationRow(task, text, ctx, run), ctx)
+    }
     const own = (kind === 'composer' || kind === 'bridge') && !e.props.from && !e.props.task
     if (isLinear || e.props.isExpanded || !own || e.props.text.trim() === '') return next(e)
     let time: string | undefined
@@ -530,6 +663,46 @@ export const register: Register = async (on, options) => {
     const tool = e.props.tool
     const id = e.props.tool_use_id
     const input = (callInputs.get(id) ?? {}) as Record<string, unknown>
+    const out = (e.props.output ?? {}) as Record<string, unknown>
+    if (!isLinear && tool === 'ExitPlanMode') {
+      const plan = typeof out.plan === 'string' ? out.plan : typeof input.plan === 'string' ? input.plan : ''
+      if (plan) {
+        const ctx = await ctxFor($, e)
+        const state = e.props.isErrored ? 'rejected' : out.planWasEdited === true ? 'edited' : 'approved'
+        return asElement(planCard(plan, ctx, { state, filePath: typeof out.filePath === 'string' ? out.filePath : undefined, render: md => drawMarkdown(md, ctx, false) ?? '' }), ctx)
+      }
+    }
+    if (!isLinear && !e.props.isErrored) {
+      if (tool === 'WebFetch' && typeof out.code === 'number') {
+        const ctx = await ctxFor($, e)
+        return asElement(webFetchCard(out as never, ctx, typeof input.url === 'string' ? input.url : undefined), ctx)
+      }
+      if (tool === 'NotebookEdit') {
+        const ctx = await ctxFor($, e)
+        return asElement(notebookCellCard({ ...input, ...out } as never, ctx, out as never), ctx)
+      }
+      if (tool === 'TodoWrite' && Array.isArray(out.newTodos)) {
+        const ctx = await ctxFor($, e)
+        return asElement(todoCard((out.oldTodos ?? []) as never, out.newTodos as never, ctx, renderStyle.taskStyle), ctx)
+      }
+      if (tool === 'TaskCreate' || tool === 'TaskUpdate') {
+        const ctx = await ctxFor($, e)
+        return asElement(taskRow(input as never, out as never, ctx), ctx)
+      }
+      if (tool === 'Monitor' && out.taskId !== undefined) {
+        const ctx = await ctxFor($, e)
+        const badge = monitorBadge(out as never, ctx, await $.clock.now())
+        if (badge) return asElement(badge, ctx)
+      }
+    }
+    if (tool === 'Agent' && !isLinear) {
+      const run = (await readRuns($)).find(r => r.id === id || r.toolUseId === id)
+      if (run) {
+        await refreshPlaces($)
+        const ctx = await ctxFor($, e)
+        return asElement(agentCard(run, ctx, places, await $.clock.now()), ctx)
+      }
+    }
     if (options.diffCards !== false && !isLinear && (tool === 'Edit' || tool === 'Write' || tool === 'MultiEdit') && !e.props.isErrored) {
       await refreshPlaces($)
       const ctx = await ctxFor($, e)
@@ -568,17 +741,42 @@ export const register: Register = async (on, options) => {
     if (tool !== 'Bash') return next(e)
     const text = stripAnsi(outputText(e.props.output))
     if (text === '') return next(e)
-    const tests = parseTestOutput(text)
-    const frames = tests ? null : parseStackTrace(text)
-    const http = tests || frames ? null : parseHttpResponse(text)
-    if (!tests && !frames && !http) return next(e)
+    const command = typeof input.command === 'string' ? input.command : ''
+    const glab = command && isGlabCommand(command) ? parseGlab(text, command) : null
+    const typecheck = glab ? null : parseTypecheck(text, command)
+    const tests = glab || typecheck ? null : parseTestOutput(text)
+    const frames = glab || typecheck || tests ? null : parseStackTrace(text)
+    const http = glab || typecheck || tests || frames ? null : parseHttpResponse(text)
+    const bgCtx = await ctxFor($, e)
+    const bg = bgTaskBadge(out as never, bgCtx)
+    const json = !glab && !typecheck && !tests && !frames && !http && /^\s*[[{]/.test(text) && text.split('\n').length > 12 ? jsonOutputCard(text, bgCtx, id) : null
+    if (json) {
+      const { Box } = bgCtx.el
+      return (
+        <Box flexDirection="column">
+          {bg ?? ''}
+          {json}
+        </Box>
+      )
+    }
+    if (!glab && !typecheck && !tests && !frames && !http && !bg) return next(e)
     const own = await next(e)
-    const ctx = await ctxFor($, e)
+    const ctx = bgCtx
     const { Box } = ctx.el
-    const card = tests ? testCard(tests, ctx) : frames ? stackCard(errorHeadline(text), frames, ctx) : httpCard(http!, ctx)
+    let delta: RenderNode | null = null
+    if (tests && command) {
+      const key = command.replace(/\s+/g, ' ').trim()
+      const prev = lastTestsByCommand.get(key)
+      if (prev) delta = deltaChip(testDelta(prev, tests), ctx)
+      lastTestsByCommand.set(key, tests)
+      if (lastTestsByCommand.size > 50) lastTestsByCommand.delete(lastTestsByCommand.keys().next().value!)
+    }
+    const card = glab ? glabCard(glab, ctx) : typecheck ? typecheckCard(typecheck, ctx) : tests ? testCard(tests, ctx) : frames ? stackCard(errorHeadline(text), frames, ctx) : http ? httpCard(http, ctx) : null
     return (
       <Box flexDirection="column">
-        {card}
+        {bg ?? ''}
+        {card ?? ''}
+        {delta ?? ''}
         {own}
       </Box>
     )
@@ -593,7 +791,18 @@ export const register: Register = async (on, options) => {
       if (at !== undefined) time = clockText(at, await $.clock.now(), clockMode)
     }
     const ctx = await ctxFor($, e)
-    return asElement(turnFooter(e.props.word, formatDuration(e.props.durationMs), summary, ctx, time ? clockSuffix(time, ctx) : undefined), ctx)
+    const footer = turnFooter(e.props.word, formatDuration(e.props.durationMs), summary, ctx, time ? clockSuffix(time, ctx) : undefined)
+    const note = [...notes].reverse().find(n => Math.abs(n.durationMs - e.props.durationMs) <= 2000)
+    const changes = note?.changes ?? []
+    if (changes.length === 0 || isLinear) return asElement(footer, ctx)
+    const key = `changes:${e.requestId}`
+    const { Box } = ctx.el
+    return (
+      <Box flexDirection="column">
+        {footer}
+        {changesCard(changes, ctx, { expanded: ctx.folded.has(key), onToggle: () => ctx.onToggleFold(key), onCopyPaths: () => ctx.onCopy(changes.map(c => c.file).join('\n')) })}
+      </Box>
+    )
   }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
@@ -608,8 +817,13 @@ export const register: Register = async (on, options) => {
         contextPercent: usage.context.percent ?? null,
         contextTokens: usage.context.tokens ? `${compactTokens(usage.context.tokens)}/${compactTokens(usage.context.window)}` : null,
         costUsd: usage.cost?.usd ?? null,
-        limits: usage.rateLimits.map(l => ({ label: limitLabel(l.kind), percent: l.percentUsed, resetsIn: l.resetsAt ? resetCountdown(l.resetsAt, now) : null })),
+        limits: usage.rateLimits.map(l => {
+          const burn = burnChipData({ label: limitLabel(l.kind), percent: l.percentUsed, rate: burnRate(usageSamples, l.kind, now), resetsAt: l.resetsAt ? Date.parse(l.resetsAt) : undefined, now })
+          return { label: limitLabel(l.kind), percent: l.percentUsed, resetsIn: l.resetsAt ? resetCountdown(l.resetsAt, now) : null, burn: burn.warning ? burn.text.replace(/^\S+ \d+% /, '') : null }
+        }),
+        costRate: costRateText(costBurn(costSamples, now)) || null,
         git: status,
+        agents: summarizeAgents(await readRuns($), now),
         notice: await read($, notice).then(n => (n && n.until > now ? { text: n.text, level: n.level } : null)),
         edits: touched.reduce((a, f) => ({ files: a.files + 1, added: a.added + f.added, removed: a.removed + f.removed }), { files: 0, added: 0, removed: 0 }),
       },
@@ -642,6 +856,41 @@ export const register: Register = async (on, options) => {
       onBookmark: hit => void $.clock.now().then(now => update($, bookmarks, list => toggleBookmark(list, hit, now))),
       onRemoveBookmark: id => void update($, bookmarks, list => removeBookmark(list, id)),
     }, room)]), ctx)
+  }).catch(($, e, next) => next(e))
+
+  on('ui.render', { component: 'Pane', requestId: AGENTS }, async ($, e) => {
+    const runs = await readRuns($)
+    const ctx = await ctxFor($, e, e.props.bodyColumns)
+    const room = Math.max(8, (e.viewport?.rows ?? 30) - 4)
+    return asElement(agentsPane(runs, ctx, {
+      copySummary: runId => {
+        const run = runs.find(r => r.id === runId)
+        void copy($, run?.report ?? run?.summary ?? run?.description ?? '', e.surface)
+      },
+    }, room, await $.clock.now()), ctx)
+  }).catch(($, e, next) => next(e))
+
+  on('ui.render', { component: 'Spinner' }, async ($, e, next) => {
+    if (isLinear || turnStats.startedAt === 0) return next(e)
+    const now = await $.clock.now()
+    const cost = (await $.session.usage()).cost?.usd ?? turnStats.costAtStart
+    const running = (await readRuns($)).filter(r => r.status === 'running' || r.status === 'background').length
+    const extra = spinnerSuffix({ elapsedMs: now - turnStats.startedAt, costDeltaUsd: cost - turnStats.costAtStart, steps: turnStats.steps, tools: turnStats.tools, mode: e.props.mode, agentsRunning: running })
+    return next(extra ? { ...e, props: { ...e.props, suffix: `${e.props.suffix}${extra}` } } : e)
+  }).catch(($, e, next) => next(e))
+
+  on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
+    if (e.props.isDraft || isLinear || e.props.tail) return next(e)
+    const usage = await $.session.usage()
+    const g = await read($, git)
+    const tail = promptTail({ contextPercent: usage.context.percent ?? null, branch: g?.branch ?? null, dirty: g ? g.staged + g.unstaged + g.untracked : 0, files: sessionChanges.length })
+    return next(tail ? { ...e, props: { ...e.props, tail } } : e)
+  }).catch(($, e, next) => next(e))
+
+  on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
+    const quiet = options.toolOutput === 'quiet'
+    if (!quiet && !isLinear) return next(e)
+    return next({ ...e, props: { ...e.props, modes: [...e.props.modes, ...lumenModeBadge({ quiet, linear: isLinear })] } })
   }).catch(($, e, next) => next(e))
 
   on('lumen.markdown', async ($, e, next) => {

@@ -8,7 +8,9 @@ export type LumenBranchStatus = { branch: string; upstream?: string; ahead: numb
 
 export type LumenFile = { file: string; added: number; removed: number }
 
-export type LumenTurnNote = { durationMs: number; summary: string }
+export type LumenTurnChange = { file: string; added: number; removed: number; hunks: string[]; shell: boolean }
+
+export type LumenTurnNote = { durationMs: number; summary: string; changes?: LumenTurnChange[] }
 
 export type LumenBookmark = { id: string; turn: number; messageIndex: number; label: string; createdAt: number }
 
@@ -28,6 +30,7 @@ declare module 'claude-code' {
       sent: { text: string; at: number }[]
       turnEnds: { durationMs: number; at: number }[]
       drawn: StateFamily<number>
+      agents: unknown[]
       notice: { text: string; level: 'success' | 'warning' | 'danger'; until: number } | null
     }
   }

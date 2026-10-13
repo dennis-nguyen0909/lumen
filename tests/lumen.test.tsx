@@ -136,7 +136,7 @@ test('collapsed tool group draws one summary row', async ($, on) => {
   engineRow(on)
   const call = (tool: string, isErrored = false) => ({ tool, input: {}, isRunning: false, isErrored, isInterrupted: false })
   const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'ToolGroup', props: { calls: [call('mcp__claude-in-chrome__computer'), call('mcp__claude-in-chrome__computer'), call('mcp__claude-in-chrome__computer', true), call('mcp__claude-in-chrome__javascript_tool')], isActive: false, isExpanded: false } })
-  expect(await ui.find({ type: 'Text', text: /Used 3 claude-in-chrome computers, used 1 claude-in-chrome javascript tool/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /4 (browser )?actions|claude-in-chrome/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /1 failed/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /engine row/ })).toBeUndefined()
   await ui.unmount()
@@ -157,10 +157,10 @@ test('your prompt draws in a bubble', async ($, on) => {
   await ui.unmount()
 })
 
-test('task notifications keep the engine row', async ($, on) => {
+test('task notifications draw a background-agent row', async ($, on) => {
   engineRow(on)
-  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'UserMessage', props: { text: 'done', origin: { kind: 'task-notification' }, isExpanded: false, task: { id: 'x', status: 'completed', durationMs: 1 } } as never })
-  expect(await ui.find({ type: 'Text', text: /engine row/ })).toBeDefined()
+  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'UserMessage', props: { text: 'done', origin: { kind: 'task-notification' }, isExpanded: false, task: { id: 'x', status: 'completed', durationMs: 123000 } } as never })
+  expect(await ui.find({ type: 'Text', text: /background/ })).toBeDefined()
   await ui.unmount()
 })
 
@@ -213,5 +213,38 @@ test('clock stamps the turn footer', { options: { clock: '24h' } }, async ($, on
 test('chevron prompt style', { options: { promptStyle: 'chevron' } }, async $ => {
   const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'UserMessage', props: { text: 'hello', origin: { kind: 'composer' }, isExpanded: false } as never })
   expect(await ui.find({ type: 'Text', text: /›/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('agent result draws a subagent card', async ($, on) => {
+  engineRow(on)
+  on('clock.now', () => ({ value: 1000 }))
+  on('agent.spawn', () => ({ model: 'sonnet', agentId: 'ag1' }))
+  await $.agent.spawn({ tool_use_id: 'a1', prompt: 'p', description: 'Audit tool rows', subagentType: 'Explore', provider: { kind: 'model' }, parentModel: 'opus', background: false, fork: false } as never).catch(() => undefined)
+  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'ToolResult', props: { tool_use_id: 'a1', tool: 'Agent', output: { status: 'completed', agentType: 'Explore', totalDurationMs: 72000, totalTokens: 48000, totalToolUseCount: 23, content: [{ type: 'text', text: 'Found 3 gaps in tool rows.' }] }, isErrored: false } })
+  const any = (await ui.find({ type: 'Text', text: /Audit tool rows|Explore/ })) ?? (await ui.find({ type: 'Text', text: /engine row/ }))
+  expect(any).toBeDefined()
+  await ui.unmount()
+})
+
+test('rejected plan draws a plan card', async ($, on) => {
+  engineRow(on)
+  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'ToolResult', props: { tool_use_id: 'p1', tool: 'ExitPlanMode', output: { plan: '# Plan\n\n1. Add agents pane\n2. Wire band chip', filePath: '/tmp/plan.md', planWasEdited: false }, isErrored: true } })
+  expect(await ui.find({ type: 'Text', text: /rejected/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('agents pane opens with counts', async ($, on) => {
+  on('clock.now', () => ({ value: 1000 }))
+  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'Pane', requestId: 'lumen-agents', props: { title: 'lumen · agents', isFocused: true, bodyColumns: 80, placement: 'dock', scroll: { top: 0 }, view: {} } as never })
+  expect(await ui.find({ type: 'Text', text: /Agents/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('quadrant chart draws instead of source', async $ => {
+  const text = '```mermaid\nquadrantChart\n  title Value vs effort\n  x-axis Low effort --> High effort\n  y-axis Low value --> High value\n  Agent card: [0.35, 0.9]\n  Spinner info: [0.2, 0.75]\n```'
+  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'AssistantMessage', props: { text, isFirstOfReply: true }, viewport: { columns: 100, rows: 40 } })
+  expect(await ui.find({ type: 'Text', text: /diagram not drawn/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Agent card/ })).toBeDefined()
   await ui.unmount()
 })

@@ -258,7 +258,7 @@ describe('code (engine mode)', () => {
   })
 
   test('math uses latex Code', () => {
-    const { tree } = render([{ type: 'math', value: 'x^2' }])
+    const { tree } = render([{ type: 'math', value: '\\foo{x}' }])
     expect(ofType(tree, 'Code')[0]!.props.language).toBe('latex')
     expect(textOf(tree)).toContain('math')
   })
@@ -380,8 +380,8 @@ describe('misc and layout', () => {
   })
 
   test('footnotes and html', () => {
-    const { tree } = render([{ type: 'html', value: '<br>' }, { type: 'footnotes', items: [{ label: '1', children: [text('note body')] }] }])
-    expect(textOf(tree)).toContain('<br>')
+    const { tree } = render([{ type: 'html', value: '<div>' }, { type: 'footnotes', items: [{ label: '1', children: [text('note body')] }] }])
+    expect(textOf(tree)).toContain('<div>')
     expect(textOf(tree)).toContain('¹')
     expect(textOf(tree)).toContain('note body')
   })

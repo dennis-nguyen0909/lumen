@@ -3,17 +3,27 @@ import type { AlertKind, Block, RenderCtx } from '../contracts'
 import { withCopyBeside } from './copy'
 import { renderChildren } from './dispatch'
 import { blocksMarkdown } from './md'
+import { isRtlBlock } from './rtl'
 import { borderProps, withColumns } from './style'
 
 type Of<T extends Block['type']> = Extract<Block, { type: T }>
 
 export const renderQuote = (node: Of<'quote'>, ctx: RenderCtx, path: string, depth: number): RenderNode => {
   const { Box } = ctx.el
-  const draw = (c: RenderCtx): RenderNode => (
-    <Box borderStyle="quote" paddingLeft={1} {...borderProps(c, c.theme.tokens.accent)}>
-      {renderChildren(node.children, withColumns(c, 3), path, depth + 1)}
-    </Box>
-  )
+  const rtl = isRtlBlock(node)
+  const draw = (c: RenderCtx): RenderNode =>
+    rtl ? (
+      <Box width={c.columns} justifyContent="flex-end" flexDirection="row">
+        <Box flexShrink={1} paddingRight={1}>
+          {renderChildren(node.children, withColumns(c, 3), path, depth + 1)}
+        </Box>
+        <Box borderStyle="quote" {...borderProps(c, c.theme.tokens.accent)} />
+      </Box>
+    ) : (
+      <Box borderStyle="quote" paddingLeft={1} {...borderProps(c, c.theme.tokens.accent)}>
+        {renderChildren(node.children, withColumns(c, 3), path, depth + 1)}
+      </Box>
+    )
   if (depth > 0) return draw(ctx)
   return withCopyBeside(ctx, `${ctx.messageId}:quote:${path}:copy`, blocksMarkdown(node.children), draw)
 }

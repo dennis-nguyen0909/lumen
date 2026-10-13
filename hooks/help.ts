@@ -11,6 +11,7 @@ export const HELP = `# lumen
 | Command | What it does |
 | --- | --- |
 | \`/lumen outline\` | open the Outline pane: turns, code blocks, files touched |
+| \`/lumen agents\` | open the Agents pane: running, done and failed subagents with type, time, tokens and report |
 | \`/lumen search [query]\` | search this session; bookmark and copy results |
 | \`/lumen setup\` | check your terminal and get fix-it advice |
 | \`/lumen export [file.html]\` | export this session as a standalone HTML page |

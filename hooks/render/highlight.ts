@@ -616,3 +616,50 @@ export const tokenize = (source: string, lang: string | null | undefined): Token
   }
   return result
 }
+
+const BASH_START =
+  /^(?:sudo\s+)?(?:npm|npx|pnpm|yarn|bun|bunx|git|cd|ls|cat|echo|curl|wget|docker|kubectl|brew|pip3?|python3?|node|make|export|mkdir|rm|cp|mv|chmod|chown|grep|sed|awk|ssh|scp|apt(?:-get)?|cargo|source|touch|tar|kill|ps|tail|head|find|which|open|tsc|deno|terraform|helm|gh|glab|go\s+(?:run|build|test|mod|get|install))\b/
+const STACK_RE = /^\s+at\s+\S+.*(?:\(.*:\d+(?::\d+)?\)|:\d+(?::\d+)?)\s*$|^Traceback \(most recent call last\)|^\s+File ".*", line \d+|^goroutine \d+|^panic:|^\s*\d+:\s+0x[0-9a-f]+/m
+
+const nonEmpty = (source: string): string[] => source.split('\n').filter(l => l.trim() !== '')
+
+const looksJson = (source: string): boolean => {
+  const t = source.trim()
+  if (t.length < 2 || t.length > 2_000_000) return false
+  const a = t[0]
+  const z = t[t.length - 1]
+  if (!((a === '{' && z === '}') || (a === '[' && z === ']'))) return false
+  try {
+    JSON.parse(t)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export const guessLang = (source: string): string | null => {
+  const head = source.slice(0, 20000)
+  const lines = nonEmpty(head)
+  if (lines.length === 0) return null
+  const first = lines[0]!.trim()
+  const share = (re: RegExp, min = 0.6): boolean => lines.filter(l => re.test(l)).length / lines.length >= min
+  if (/^#!.*\b(?:ba|z|da|k|fi)?sh\b|^#!\/usr\/bin\/env\s+(?:ba|z)?sh\b/.test(first)) return 'bash'
+  if (/^#!.*python/.test(first)) return 'python'
+  if (/^#!.*\bnode\b|^#!.*\bbun\b|^#!.*\bdeno\b/.test(first)) return 'js'
+  if (looksJson(source)) return 'json'
+  if (STACK_RE.test(head) && !/^\s*(?:def|class|function|const|import)\b/m.test(head)) return null
+  if (/^(?:@@ .* @@|\+\+\+ |--- (?:a\/|\S)|diff --git |index [0-9a-f]+\.\.)/m.test(head) && /^@@|^\+\+\+ |^diff --git/m.test(head)) return 'diff'
+  if (/^(?:\$|❯|➜|%)\s+\S/.test(first) || (/^>\s+\S/.test(first) && BASH_START.test(first.slice(1).trim()))) return 'bash'
+  if (/^package\s+\w+\s*$/m.test(head) && /^func\s/m.test(head)) return 'go'
+  if (/^package main\b/m.test(head) || /^func\s+(?:\(\w+\s+\*?\w+\)\s+)?\w+\(/m.test(head)) return 'go'
+  if (/^\s*(?:pub\s+)?fn\s+\w+|\blet\s+mut\s+\w|^\s*impl\b(?:<[^>]*>)?\s+\w+|^use\s+\w+::/m.test(head)) return 'rust'
+  if (/^\s*def\s+\w+\s*\(.*\)\s*(?:->\s*[^:]+)?:\s*$|^from\s+[\w.]+\s+import\s+|^import\s+\w+(?:\s*,\s*\w+)*\s*$|^\s*class\s+\w+(?:\([^)]*\))?:\s*$|^\s*elif\s.*:\s*$/m.test(head)) return 'python'
+  if (/^\s*(?:SELECT\b[\s\S]+\bFROM\b|INSERT\s+INTO\b|CREATE\s+(?:TABLE|INDEX|VIEW|UNIQUE)\b|ALTER\s+TABLE\b|DELETE\s+FROM\b|UPDATE\s+\w+\s+SET\b|WITH\s+\w+\s+AS\s*\()/i.test(head)) return 'sql'
+  if (/^\s*<(?:!DOCTYPE|html|head|body|div|span|p|a|ul|ol|li|table|section|template|script|style|svg|img|form|button|input|h[1-6])\b[^>]*>/i.test(head) && /<\/\w+>|\/>/.test(head)) return 'html'
+  if (/^\s*(?:import\s+(?:type\s+)?(?:[\w*{}\s,]+\s+from\s+)?['"]|export\s+(?:default\s+|const\s+|function\s+|type\s+|interface\s+|class\s+|async\s+)|(?:const|let|var)\s+[\w{[\]},\s]+\s*=|interface\s+\w+\s*(?:<[^>]*>)?\s*(?:extends\s+[^{]+)?\{|type\s+\w+\s*(?:<[^>]*>)?\s*=|(?:async\s+)?function\s*\*?\s*\w*\s*\()/m.test(head) || /=>\s*[{(\w]/.test(head)) return 'ts'
+  if (/^\s*\[[\w.\-"' ]+\]\s*$/m.test(head) && share(/^\s*(?:\[[\w.\-"' ]+\]|[\w.\-"']+\s*=\s*\S.*|#.*)$/, 0.8)) return 'toml'
+  if (lines.length >= 3 && share(/^[\w.\-"']+\s*=\s*\S.*$/, 0.8) && !/[;{}]\s*$/.test(first) && !/^\w+\s*=\s*\w+\(/.test(first)) return 'toml'
+  if (lines.length >= 2 && share(/^\s*(?:-\s+)?[\w.\-"'/]+:(?:\s+\S.*|\s*)$|^\s*-\s+\S.*$|^\s*#.*$/, 0.8) && lines.some(l => /^\s*[\w.\-"'/]+:(?:\s|$)/.test(l))) return 'yaml'
+  if (BASH_START.test(first) || share(/^(?:sudo\s+)?(?:[A-Z_]+=\S+\s+)*[a-z][\w.-]*\s+-{1,2}[\w-]+/, 0.6)) return 'bash'
+  return null
+}

@@ -87,6 +87,18 @@ To keep the plugin but fall back to Claude Code's own renderer, set the `enabled
 4. Run `/lumen outline` to open the outline pane; run `/lumen search login` to search the session.
 5. Run `/lumen setup` to check your terminal's colors, graphics and clipboard support.
 
+## What's new in 0.3
+
+- **Subagent management** — every `Agent` call gets a card (type · description · time · tokens · tools · `+/−` lines · worktree · first line of its report, colored stripe per agent); `/lumen agents` opens an **Agents pane** (tree of running / done / failed / background agents, press a row to copy its report); the band shows `◆ 3 agents · 2 running`; background-agent notifications get their own row.
+- **Plan card** for ExitPlanMode (approved / edited / **rejected** with a hint), **Changes card** under every turn (files, `+/−`, shell-touched files), **live spinner** `· 1m 12s · $0.04 · step 3 · 5 tools · 2 agents`.
+- **Usage burn rate** in the band (`5h 62% ↗ 18%/h · limit in 2h 05m`) and `$x/h`; compaction keeps your changed files and failing tests in the summary; a session report on `/clear`; next-step suggestions after failures.
+- **Smarter tool rows** — `cd X &&` / `export` prefixes stripped (cwd shown as a chip), browser automation grouped (`Browsed app.dev · 12 actions`), errors classified (declined / blocked by hook / no permission / not found / timed out), labels for LSP, Monitor, worktrees, tasks, SendMessage, workflows.
+- **New cards** — glab MR/pipeline, typecheck (tsc / eslint / mypy / pyright), test-run delta (`▲ 2 fixed · 1 new failure`), WebFetch, notebook cell diff, TodoWrite / Task checklist, background / timed-out Bash, Monitor, JSON tree for JSON output.
+- **Content** — size guard for huge replies, compaction summaries marked as such, language guess for untagged code, `$$` LaTeX → Unicode math, `<kbd>/<br>/<sub>/<sup>` HTML, right-to-left replies, emoji ZWJ widths.
+- **More diagrams** — quadrantChart, journey, kanban, packet, sankey, requirement, block, radar, treemap, horizontal xychart.
+
+![Subagents, plan and changes](docs/screenshots/agents.png)
+
 ## Features
 
 ### Markdown
@@ -158,6 +170,7 @@ Type these inside Claude Code. `/lumen` with no arguments prints the command lis
 | --- | --- |
 | `/lumen` or `/lumen help` | Show the command table |
 | `/lumen demo` | Draw every element lumen supports |
+| `/lumen agents` | Agents pane: running, done and failed subagents with type, time, tokens and report |
 | `/lumen outline` | Open the outline pane: turns, code blocks, files touched |
 | `/lumen search [text]` | Open the search pane, optionally with a query; supports bookmarks |
 | `/lumen setup` | Detect your terminal and report color, graphics, mouse, tmux and clipboard, with fix-its |

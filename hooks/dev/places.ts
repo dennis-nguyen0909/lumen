@@ -46,3 +46,65 @@ const ABS_IN_TEXT = /(^|[\s'"=(])((?:\/|[A-Za-z]:[\\/])[^\s'"`;|&<>()]+)/g
 
 export const shortenPaths = (text: string, places: Places): string =>
   text.replace(ABS_IN_TEXT, (_m, lead: string, path: string) => `${lead}${shortPath(path, places)}`)
+
+export type Stripped = { command: string; cwd: string | null }
+
+const WORD = '(?:"(?:[^"\\\\`$]|\\$(?![({]))*"|\'[^\']*\'|(?:[^\\s;&|<>()`$"\'\\\\]|\\$(?![({]))+)'
+const ASSIGN = `[A-Za-z_][A-Za-z0-9_]*=(?:${WORD})?`
+const JOIN = '\\s*(?:&&|;)[ \\t]*(?=\\S)'
+
+const PREFIXES: { re: RegExp; cd: boolean }[] = [
+  { re: new RegExp(`^cd\\s+(${WORD})${JOIN}`), cd: true },
+  { re: new RegExp(`^(?:export\\s+)?${ASSIGN}(?:\\s+${ASSIGN})*${JOIN}`), cd: false },
+  { re: new RegExp(`^(?:source|\\.)\\s+${WORD}${JOIN}`), cd: false },
+  { re: new RegExp(`^set(?:\\s+(?:[-+][A-Za-z]+|pipefail|errexit|nounset))+${JOIN}`), cd: false },
+  { re: new RegExp(`^${ASSIGN}(?:\\s+${ASSIGN})*[ \\t]+(?=\\S)`), cd: false },
+  { re: /^(?:time|nohup)[ \t]+(?=\S)/, cd: false },
+]
+
+const unquote = (word: string): string => (word.length >= 2 && (word[0] === '"' || word[0] === "'") && word[word.length - 1] === word[0] ? word.slice(1, -1) : word)
+
+const normalize = (path: string): string => {
+  const abs = path.startsWith('/')
+  const out: string[] = []
+  for (const part of path.split('/')) {
+    if (part === '' || part === '.') continue
+    if (part === '..') {
+      if (out.length > 0 && out[out.length - 1] !== '..') out.pop()
+      else if (!abs) out.push('..')
+    } else out.push(part)
+  }
+  return (abs ? '/' : '') + out.join('/')
+}
+
+export const resolveDir = (dir: string, base: string, places: Places): string => {
+  const flat = slashes(dir)
+  if (flat === '~' || flat.startsWith('~/')) return places.home === '' ? flat : slashes(`${places.home}/${flat.slice(2)}`)
+  if (isDrive(flat)) return flat
+  if (flat.startsWith('/')) return normalize(flat)
+  if (base === '') return flat
+  return isDrive(base) ? slashes(`${base}/${flat}`) : normalize(`${base}/${flat}`)
+}
+
+export const stripShellPrefix = (command: string, places: Places, dangerous: (piece: string) => boolean): Stripped => {
+  let rest = command.replace(/^\s+/, '')
+  let cwd: string | null = null
+  for (let guard = 0; guard < 12; guard++) {
+    let hit = false
+    for (const { re, cd } of PREFIXES) {
+      const m = re.exec(rest)
+      if (!m) continue
+      if (dangerous(m[0])) return { command: rest, cwd }
+      if (cd) {
+        const dir = unquote(m[1]!)
+        if (dir === '-' || dir === '') return { command: rest, cwd }
+        cwd = resolveDir(dir, cwd ?? places.root, places)
+      }
+      rest = rest.slice(m[0].length)
+      hit = true
+      break
+    }
+    if (!hit) break
+  }
+  return { command: rest, cwd }
+}

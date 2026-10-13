@@ -12,6 +12,7 @@ export const detectKind = (source: string): string => {
   if (kind === 'classdiagram' || kind === 'classdiagram-v2') return 'class'
   if (kind === 'erdiagram') return 'er'
   if (kind === 'xychart' || kind === 'xychart-beta') return 'xychart'
+  if (/^(packet|sankey|block|radar|treemap)-beta$/.test(kind)) return kind.slice(0, -5)
   return kind
 }
 
@@ -52,6 +53,6 @@ export const summarize = (kind: string, source: string): string => {
     const messages = rest.filter(l => /-{1,2}>{1,2}|-{1,2}[x)]/.test(l))
     return `sequence diagram: ${actors.size || '?'} participants, ${messages.length} messages: ${summarizeList(messages)}`
   }
-  const label = kind === 'er' ? 'entity-relationship diagram' : `${kind} diagram`
+  const label = kind === 'er' ? 'entity-relationship diagram' : kind === 'quadrantchart' ? 'quadrant chart' : kind === 'requirementdiagram' ? 'requirement diagram' : `${kind} diagram`
   return `${label}: ${rest.length} statements: ${summarizeList(rest)}`
 }

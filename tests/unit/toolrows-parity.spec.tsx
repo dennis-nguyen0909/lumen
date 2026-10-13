@@ -164,7 +164,7 @@ describe('quiet', () => {
     ]
     const out = tx(quietGroup(calls, false, ctx, places, 'tree-dim'))
     expect(out).toContain('Read a.ts · Run tests · npm · Ran make')
-    expect(out).toContain('  ⎿ make: *** boom')
+    expect(out).toContain('  ⎿ × exit 2 make: *** boom')
     expect(out).toContain('  ⎿ okfine')
     expect(out).not.toContain('  ⎿ x')
   })

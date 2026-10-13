@@ -2,8 +2,11 @@ import type { RenderNode } from 'claude-code'
 import type { Block, DiagramResult, RenderCtx } from '../contracts'
 import { renderBlock } from './dispatch'
 import { diagramWidth, isDiagramLang, renderDiagram, safeDraw } from './diagram'
+import { budgetBlocks, budgetLabel, DEFAULT_BUDGET } from './guard'
 import { collectNotes } from './misc'
-import { tint, withColumns } from './style'
+import { isRtlBlock, mirrorTable } from './rtl'
+import { renderChildren } from './dispatch'
+import { borderProps, mutedBase, mutedProps, tint, withColumns } from './style'
 import { tableNaturalWidth, renderTable, BUTTONS_WIDTH } from './table'
 
 export { renderBlock, renderChildren } from './dispatch'
@@ -13,6 +16,10 @@ export { strWidth, charWidth, padTo } from './width'
 export { fitWidths } from './table'
 export { blockMarkdown, blocksMarkdown, listMarkdown, tableMarkdown } from './md'
 export { collectNotes } from './misc'
+export { budgetBlocks, budgetLabel, guardText, DEFAULT_BUDGET } from './guard'
+export { jsonOutputCard } from './json'
+export { guessLang } from './highlight'
+export { isRtlBlock, isRtlText } from './rtl'
 
 export const SIDE_GAP = 3
 
@@ -31,7 +38,7 @@ const measureItem = (block: Block, index: number, ctx: RenderCtx): Item => {
 
 const renderItem = (item: Item, ctx: RenderCtx): RenderNode => {
   const path = String(item.index)
-  if (item.block.type === 'table') return renderTable(item.block, ctx, path)
+  if (item.block.type === 'table') return renderTable(isRtlBlock(item.block) ? mirrorTable(item.block) : item.block, ctx, path)
   if (item.block.type === 'code') return renderDiagram(item.block, ctx, path, item.drawn)
   return renderBlock(item.block, ctx, path, 0)
 }
@@ -69,8 +76,52 @@ export const copyReplyRule = (blocks: readonly Block[], text: string): string | 
 
 export const isNarration = (blocks: readonly Block[]): boolean => blocks.length === 1 && blocks[0]!.type === 'paragraph'
 
-export const renderBlocks = (blocks: readonly Block[], base: RenderCtx): RenderNode => {
+const EXPAND_FACTOR = 3
+
+const budgetKey = (ctx: RenderCtx): string => `${ctx.messageId}:budget`
+
+const budgeted = (all: readonly Block[], ctx: RenderCtx): { blocks: readonly Block[]; footer: RenderNode | null } => {
+  const first = budgetBlocks(all, DEFAULT_BUDGET)
+  if (first.hiddenBlocks === 0 && !first.clipped) return { blocks: all, footer: null }
+  const { Box, Text, Button } = ctx.el
+  const key = budgetKey(ctx)
+  const expanded = ctx.folded.has(key)
+  const used = expanded
+    ? budgetBlocks(all, { maxChars: DEFAULT_BUDGET.maxChars * EXPAND_FACTOR, maxNodes: DEFAULT_BUDGET.maxNodes * EXPAND_FACTOR })
+    : first
+  const footer = (
+    <Box flexDirection="row" columnGap={2}>
+      {used.hiddenBlocks > 0 && !expanded ? <Button key={key} dimColor label={budgetLabel(used.hiddenBlocks, used.hiddenChars)} onPress={() => ctx.onToggleFold(key)} /> : null}
+      {used.hiddenBlocks > 0 && expanded ? (
+        <Text {...mutedProps(ctx)}>{`… ${used.hiddenBlocks} more blocks not drawn (too large) · ⧉ copy reply has everything`}</Text>
+      ) : null}
+      {expanded ? <Button key={key} dimColor label="show less" onPress={() => ctx.onToggleFold(key)} /> : null}
+      {used.hiddenBlocks === 0 && !expanded && used.clipped ? <Text {...mutedProps(ctx)}>… long content clipped</Text> : null}
+    </Box>
+  )
+  return { blocks: used.blocks, footer }
+}
+
+export const renderSummary = (all: readonly Block[], ctx: RenderCtx): RenderNode => {
+  const { Box, Text } = ctx.el
+  const { blocks, footer } = budgeted(all, ctx)
+  const inner = withColumns(ctx, 3)
+  return (
+    <Box flexDirection="column">
+      <Text {...mutedProps(ctx)}>⟳ Summary of earlier conversation</Text>
+      <Box borderStyle="quote" paddingLeft={1} {...borderProps(ctx, ctx.theme.tokens.muted)}>
+        <Box flexDirection="column">
+          {renderChildren(blocks, inner, 'summary', 1, mutedBase(ctx))}
+          {footer}
+        </Box>
+      </Box>
+    </Box>
+  )
+}
+
+export const renderBlocks = (all: readonly Block[], base: RenderCtx): RenderNode => {
   const { Box } = base.el
+  const { blocks, footer } = budgeted(all, base)
   const notes = collectNotes(blocks)
   const ctx: RenderCtx = notes ? { ...base, notes } as RenderCtx : base
   const out: RenderNode[] = []
@@ -119,6 +170,7 @@ export const renderBlocks = (blocks: readonly Block[], base: RenderCtx): RenderN
   return (
     <Box flexDirection="column" gap={1}>
       {out}
+      {footer}
     </Box>
   )
 }

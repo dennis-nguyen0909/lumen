@@ -15,6 +15,12 @@ import type { ToolCallLike } from '../../hooks/render/toolgroup'
 import { editDiffCard, resultDiffCard } from '../../hooks/render/toolrows'
 import type { ToolStyle } from '../../hooks/render/toolrows'
 import { page, terminalBlock, toHtml } from './render-html'
+import { onAgentResult, onSpawn, summarize as summarizeAgents } from '../../hooks/dev/agents'
+import type { AgentRun } from '../../hooks/dev/agents'
+import { agentCard, agentsPane } from '../../hooks/render/agents'
+import { planCard } from '../../hooks/render/toolcards'
+import { changesCard } from '../../hooks/render/cockpit'
+import { spinnerSuffix } from '../../hooks/dev/session'
 
 const OUT = join(import.meta.dir, '..', '..', 'docs', 'preview')
 const el = fakeElements
@@ -371,6 +377,62 @@ const setup = (): void => {
   write('setup', page({ name: 'setup', title: 'lumen setup', windowTitle: 'Terminal — claude — 110×40', theme, columns, body: toHtml(body, { theme }) }))
 }
 
+const agentsScene = (): void => {
+  const columns = 116
+  const theme = themeOf('tokyo-night')
+  const left = 64
+  const right = 50
+  const rows = 44
+  const lctx = ctxOf('tokyo-night', left - 4)
+  const pctx = ctxOf('tokyo-night', right)
+  const t0 = 1_000_000
+  let runs: AgentRun[] = []
+  const spawn = (id: string, type: string, description: string, at: number, background = false) => {
+    runs = onSpawn(runs, { tool_use_id: id, description, subagentType: type, background }, at)
+  }
+  spawn('a1', 'Explore', 'Map the auth module', t0)
+  spawn('a2', 'general-purpose', 'Fix the token refresh race', t0 + 2000)
+  spawn('a3', 'researcher', 'Compare retry libraries', t0 + 4000)
+  spawn('a4', 'Plan', 'Plan the session rewrite', t0 + 6000)
+  spawn('a5', 'general-purpose', 'Update the API docs', t0 + 8000, true)
+  runs = onAgentResult(runs, 'a1', { status: 'completed', agentType: 'Explore', totalDurationMs: 72000, totalTokens: 48000, totalToolUseCount: 23, toolStats: { readCount: 14, bashCount: 5 }, content: [{ type: 'text', text: 'Auth lives in src/auth: session.ts owns refresh, retry.ts wraps fetch. The race is in retry().' }] }, t0 + 74000)
+  runs = onAgentResult(runs, 'a2', { status: 'completed', agentType: 'general-purpose', totalDurationMs: 151000, totalTokens: 91000, totalToolUseCount: 41, toolStats: { linesAdded: 120, linesRemoved: 8, readCount: 9, bashCount: 12 }, worktreeBranch: 'fix/refresh-race', content: [{ type: 'text', text: 'Serialized refresh with a single in-flight promise; 12/12 tests pass.' }] }, t0 + 153000)
+  runs = onAgentResult(runs, 'a3', { status: 'error', error: 'WebFetch timed out' }, t0 + 40000, true)
+  const now = t0 + 190000
+  const card1 = runs.find(r => r.id === 'a2')!
+  const transcript = stack(
+    prompt('fix the flaky login test, use agents in parallel', lctx),
+    gap(),
+    renderMarkdown('I split the work across five agents and will merge their results.', lctx) as unknown as TChild,
+    gap(),
+    E(agentCard(card1, lctx, places, now)),
+    gap(),
+    E(agentCard(runs.find(r => r.id === 'a3')!, lctx, places, now)),
+    gap(),
+    E(planCard('## Session rewrite\n\n1. Extract refresh into `src/auth/refresh.ts`\n2. Replace retry wrapper\n3. Migrate callers in `src/api/*.ts`', lctx, { state: 'rejected', render: md => renderMarkdown(md, lctx) as never })),
+    gap(),
+    E(changesCard([{ file: 'src/auth/retry.ts', added: 12, removed: 3, hunks: [], shell: false }, { file: 'tests/login.spec.ts', added: 6, removed: 1, hunks: [], shell: false }, { file: 'dist/', added: 0, removed: 0, hunks: [], shell: true }], lctx, { expanded: false, onToggle: noop, onCopyPaths: noop })),
+    gap(),
+    E(<Text><Text color={theme.tokens.accent}>✻ </Text><Text color={theme.tokens.muted}>Coordinating…{spinnerSuffix({ elapsedMs: 190000, costDeltaUsd: 0.42, steps: 7, tools: 18, mode: 'tool-use', agentsRunning: 2 })}</Text></Text>),
+  )
+  const s = summarizeAgents(runs, now)
+  void s
+  const divider = E(<Text color={theme.tokens.border}>{Array.from({ length: rows }, () => '│').join('\n')}</Text>)
+  const title = E(<Text><Text bold color={theme.tokens.accent}>lumen · agents</Text><Text color={theme.tokens.muted}>  (/lumen agents)</Text></Text>)
+  const layout = E(
+    <Box flexDirection="row" height={rows}>
+      <Box width={left} flexDirection="column">{transcript}</Box>
+      <Box width={1}>{divider}</Box>
+      <Box width={right} flexDirection="column" height={rows}>
+        {title}
+        {E(agentsPane(runs, pctx, { copySummary: noop }, rows - 2, now))}
+      </Box>
+    </Box>,
+  )
+  write('agents', page({ name: 'agents', title: 'lumen agents', windowTitle: 'claude — /lumen agents', theme, columns, body: toHtml(layout, { theme }) }))
+}
+
+agentsScene()
 hero()
 markdown()
 diagrams()
