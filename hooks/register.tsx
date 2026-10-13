@@ -32,6 +32,7 @@ const searchQuery = atom({ plugin: 'lumen', key: 'searchQuery' } as const, '')
 const bookmarks = atom({ plugin: 'lumen', key: 'bookmarks' } as const, [] as Bookmark[])
 const sent = atom({ plugin: 'lumen', key: 'sent' } as const, [] as { text: string; at: number }[])
 const turnEnds = atom({ plugin: 'lumen', key: 'turnEnds' } as const, [] as { durationMs: number; at: number }[])
+const notice = atom({ plugin: 'lumen', key: 'notice' } as const, null as { text: string; level: 'success' | 'warning' | 'danger'; until: number } | null)
 const turnNotes = atom({ plugin: 'lumen', key: 'turnNotes' } as const, [] as { durationMs: number; summary: string }[])
 
 type TurnAcc = { edits: Map<string, { added: number; removed: number }>; commands: { command: string; isError: boolean }[]; tests: TestSummary | null; costAtStart: number | null }
@@ -132,7 +133,7 @@ async function loadTheme($: EngineInterface, name: string) {
 
 const copy = async ($: EngineInterface, text: string, surface?: RenderSurface) => {
   const result = await $.ui.copy({ text, surface })
-  $.ui.toast(result.isCopied ? 'lumen: copied' : `lumen: copy failed (${result.reason})`)
+  $.ui.toast(result.isCopied ? '⧉ Copied' : `✕ Copy failed: ${result.reason}`)
 }
 
 const ctxFor = async ($: EngineInterface, e: { surface: RenderSurface; component: string; requestId: string; viewport?: { columns?: number } }, columns = columnsOf(e.viewport)): Promise<RenderCtx> => {
@@ -181,6 +182,12 @@ const refreshGit = async ($: EngineInterface) => {
   const ran = await $.process.run(['git', '-C', cwd, 'status', '--porcelain=v2', '--branch'], { timeoutMs: 3000 }).catch(() => null)
   const status = ran && ran.exitCode === 0 ? parseBranchStatus(ran.stdout) : null
   await update($, git, () => status)
+}
+
+async function showNotice($: EngineInterface, text: string, level: 'success' | 'warning' | 'danger') {
+  const until = (await $.clock.now()) + 8000
+  await update($, notice, () => ({ text, level, until }))
+  $.clock.after(8100, () => void update($, notice, n => (n && n.until <= until ? null : n)))
 }
 
 async function firstDrawn($: EngineInterface, id: string): Promise<number> {
@@ -429,7 +436,11 @@ export const register: Register = async (on, options) => {
       const at = await $.clock.now()
       await update($, turnEnds, list => withRecord(list, { durationMs: e.durationMs, at }))
     }
-    if (e.durationMs >= 60000 && turnStart > 0) $.ui.toast(`lumen: turn finished in ${formatDuration(e.durationMs)}`)
+    if (e.durationMs >= 60000 && turnStart > 0) {
+      const text = `✓ Turn done · ${formatDuration(e.durationMs)}`
+      $.ui.toast(text, { timeoutMs: 6000 })
+      await showNotice($, text, 'success')
+    }
     if (acc.edits.size > 0 || acc.commands.length > 0) void refreshGit($)
     return next(e)
   })
@@ -438,7 +449,9 @@ export const register: Register = async (on, options) => {
     const percent = e.context.percent
     if (percent !== undefined && e.changed.includes('context')) {
       for (const level of contextAlerts(lastPercent, percent)) {
-        $.ui.toast(level === '70' ? 'lumen: context 70% full' : `lumen: context ${level}% full — consider /compact`)
+        const text = level === '70' ? '▲ Context 70% full' : `▲ Context ${level}% full · try /compact`
+        $.ui.toast(text, { timeoutMs: 8000 })
+        await showNotice($, text, level === '70' ? 'warning' : 'danger')
       }
       lastPercent = percent
     }
@@ -597,6 +610,7 @@ export const register: Register = async (on, options) => {
         costUsd: usage.cost?.usd ?? null,
         limits: usage.rateLimits.map(l => ({ label: limitLabel(l.kind), percent: l.percentUsed, resetsIn: l.resetsAt ? resetCountdown(l.resetsAt, now) : null })),
         git: status,
+        notice: await read($, notice).then(n => (n && n.until > now ? { text: n.text, level: n.level } : null)),
         edits: touched.reduce((a, f) => ({ files: a.files + 1, added: a.added + f.added, removed: a.removed + f.removed }), { files: 0, added: 0, removed: 0 }),
       },
       ctx,

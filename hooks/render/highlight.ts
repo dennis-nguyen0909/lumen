@@ -541,7 +541,37 @@ const inlineMd = (line: string, out: Token[]): null => {
   return null
 }
 
-const CONFIG_KEY = /^(\s*(?:-\s+)?)((?:"[^"]*"|'[^']*'|[A-Za-z0-9_.\-/ ]+?))(\s*)(:|=)(?=\s|$|[^=])/
+const KEY_CHAR = /[A-Za-z0-9_.\-/ ]/
+
+const configKey = (line: string): [string, string, string, string] | null => {
+  let i = 0
+  while (i < line.length && (line[i] === ' ' || line[i] === '\t')) i++
+  if (line[i] === '-' && (line[i + 1] === ' ' || line[i + 1] === '\t')) {
+    i++
+    while (i < line.length && (line[i] === ' ' || line[i] === '\t')) i++
+  }
+  const indent = line.slice(0, i)
+  const start = i
+  const quote = line[i]
+  if (quote === '"' || quote === "'") {
+    const end = line.indexOf(quote, i + 1)
+    if (end < 0) return null
+    i = end + 1
+  } else {
+    while (i < line.length && KEY_CHAR.test(line[i] as string)) i++
+  }
+  if (i === start) return null
+  let keyEnd = i
+  while (keyEnd > start && line[keyEnd - 1] === ' ') keyEnd--
+  if (keyEnd === start) return null
+  let j = i
+  while (j < line.length && (line[j] === ' ' || line[j] === '\t')) j++
+  const op = line[j]
+  if (op !== ':' && op !== '=') return null
+  const next = line[j + 1]
+  if (next === '=') return null
+  return [indent, line.slice(start, keyEnd), line.slice(keyEnd, j), op]
+}
 const SECTION = /^\s*\[[^\]]*\]\s*$/
 
 const configLine = (line: string, spec: Spec, state: string | null, out: Token[], lang: string): string | null => {
@@ -554,13 +584,13 @@ const configLine = (line: string, spec: Spec, state: string | null, out: Token[]
       push(out, line, 'meta')
       return null
     }
-    const m = CONFIG_KEY.exec(line)
+    const m = configKey(line)
     if (m && !/^\s*#/.test(line)) {
-      push(out, m[1] as string, 'plain')
-      push(out, m[2] as string, 'property')
-      push(out, m[3] as string, 'plain')
-      push(out, m[4] as string, 'operator')
-      return scan(line.slice(m[0].length), spec, null, out)
+      push(out, m[0], 'plain')
+      push(out, m[1], 'property')
+      push(out, m[2], 'plain')
+      push(out, m[3], 'operator')
+      return scan(line.slice(m[0].length + m[1].length + m[2].length + 1), spec, null, out)
     }
   }
   return scan(line, spec, state, out)

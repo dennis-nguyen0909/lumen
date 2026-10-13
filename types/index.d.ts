@@ -28,6 +28,7 @@ declare module 'claude-code' {
       sent: { text: string; at: number }[]
       turnEnds: { durationMs: number; at: number }[]
       drawn: StateFamily<number>
+      notice: { text: string; level: 'success' | 'warning' | 'danger'; until: number } | null
     }
   }
 }

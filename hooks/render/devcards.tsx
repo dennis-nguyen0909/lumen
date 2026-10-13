@@ -115,6 +115,7 @@ export type BandData = {
   limits: { label: string; percent: number; resetsIn: string | null }[]
   git: BranchStatus | null
   edits: { files: number; added: number; removed: number }
+  notice?: { text: string; level: 'success' | 'warning' | 'danger' } | null
 }
 
 const levelColor = (ctx: RenderCtx, percent: number): string => {
@@ -128,6 +129,10 @@ export const band = (data: BandData, ctx: RenderCtx, meter: (p: number, w: numbe
   const narrow = ctx.columns < 110
   const sep = <Text {...mutedProps(ctx)}>│</Text>
   const parts: RenderNode[] = []
+  if (data.notice) {
+    const color = data.notice.level === 'success' ? t.success : data.notice.level === 'warning' ? t.warning : t.danger
+    parts.push(<Text bold inverse={!ctx.theme.isMono} {...tint(ctx, color)}> {data.notice.text} </Text>)
+  }
   const p = data.contextPercent
   parts.push(
     <Text>

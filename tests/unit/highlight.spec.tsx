@@ -241,3 +241,19 @@ describe('diff cards in lumen mode', () => {
     expect(text).toContain('   10 + new')
   })
 })
+
+describe('tokenizer stays linear on hostile input', () => {
+  const langs = ['bash', 'ts', 'json', 'python', 'go', 'rust', 'java', 'ruby', 'php', 'sql', 'yaml', 'toml', 'css', 'html', 'dockerfile', 'makefile', 'markdown', 'diff', 'text']
+  const payloads = ['a'.repeat(1990), ' '.repeat(1990) + 'x', ' '.repeat(1990) + '=', '- '.repeat(990) + 'k', '"' + '\\\\'.repeat(990), '/*' + '*'.repeat(1990), '<a ' + 'b="'.repeat(600), '$'.repeat(1990), '{{'.repeat(990), '1.'.repeat(990), 'a-'.repeat(990) + '!']
+  test('every language × payload under 100ms', () => {
+    for (const lang of langs) for (const p of payloads) {
+      const t0 = performance.now()
+      tokenize(p, lang)
+      expect([lang, performance.now() - t0 < 100]).toEqual([lang, true])
+    }
+  })
+  test('toml keys still highlight', () => {
+    const [line] = tokenize('  name = "lumen"', 'toml')
+    expect(line!.some(t => t.kind === 'property' && t.text === 'name')).toBe(true)
+  })
+})
