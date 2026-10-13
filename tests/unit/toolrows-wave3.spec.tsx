@@ -70,7 +70,7 @@ describe('browser', () => {
   test('computer labels', () => {
     expect(bl(chrome('computer'), { action: 'left_click', coordinate: [10, 20] })).toBe('Clicked (10, 20)')
     expect(bl(chrome('computer'), { action: 'left_click', ref: 'ref_3' })).toBe('Clicked ref_3')
-    expect(bl(chrome('computer'), { action: 'type', text: 'hello' })).toBe('Typed "hello"')
+    expect(bl(chrome('computer'), { action: 'type', text: 'hello' })).toBe('Typed 5 chars')
     expect(bl(chrome('computer'), { action: 'key', text: 'Enter' })).toBe('Pressed Enter')
     expect(bl(chrome('computer'), { action: 'screenshot' })).toBe('Took screenshot')
     expect(bl(chrome('computer'), { action: 'scroll', scroll_direction: 'down' })).toBe('Scrolled down')

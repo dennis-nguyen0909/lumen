@@ -206,6 +206,11 @@ const parseCi = (lines: string[]): GlabPipeline | null => {
 const parseCiList = (lines: string[]): GlabPipeline[] => {
   const out: GlabPipeline[] = []
   for (const line of lines) {
+    const full = /^\((\w+)\)\s*•\s*#(\d+)\s+\(#?(\d+)\)\s+(\S+)\s+\(([^)]*)\)\s*$/.exec(line)
+    if (full) {
+      out.push({ id: full[2], status: ciStatusOf(full[1]), ref: full[4], duration: full[5], jobs: [] })
+      continue
+    }
     const m = /^\((\w+)\)\s*•\s*#(\d+)\s*\(#?(\d+)\)\s*\(([^)]*)\)/.exec(line)
     if (m) out.push({ id: m[2], status: ciStatusOf(m[1]), ref: m[4], jobs: [] })
   }
@@ -224,7 +229,7 @@ export const parseGlab = (output: string, command = ''): GlabResult | null => {
     if (list.length > 0) return { kind: 'mr', mrs: list }
     if (/\bmr\b/.test(command)) return null
   }
-  const list = parseCiList(lines)
+  const list = /^Showing \d+ pipelines?\b/m.test(text) || /^State\tIID\tRef/m.test(text) || /\bci list\b/.test(command) ? parseCiList(lines) : []
   if (list.length > 0) return { kind: 'ci', pipelines: list }
   const ci = parseCi(lines)
   return ci ? { kind: 'ci', pipelines: [ci] } : null

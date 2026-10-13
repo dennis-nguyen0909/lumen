@@ -76,13 +76,23 @@ const COMPUTER: Record<string, string> = {
 
 const withTarget = (label: string, t: string | undefined): string => (t === undefined ? label : `${label} ${t}`)
 
+const summaryOf = (input: unknown): string | undefined => {
+  const s = str(input, 'action_summary')
+  return s === undefined ? undefined : clip(s, 56)
+}
+
 const computerLabel = (input: unknown): string => {
   const action = str(input, 'action') ?? 'action'
+  const summary = summaryOf(input)
   if (action === 'screenshot') return 'Took screenshot'
+  if (action === 'zoom') return 'Zoomed in on screenshot'
   if (action === 'type') {
+    if (summary !== undefined) return `Typed · ${summary}`
     const text = str(input, 'text')
-    return text === undefined ? 'Typed' : `Typed "${clip(text, 30)}"`
+    return text === undefined ? 'Typed' : `Typed ${Array.from(text).length} chars`
   }
+  if (summary !== undefined && COMPUTER[action] !== undefined) return `${COMPUTER[action]} · ${summary}`
+  if (summary !== undefined && action === 'key') return `Pressed ${clip(str(input, 'text') ?? '', 20)} · ${summary}`
   if (action === 'key') return withTarget('Pressed', str(input, 'text', 'key') === undefined ? undefined : clip(str(input, 'text', 'key')!, 30))
   if (action === 'scroll') return withTarget('Scrolled', str(input, 'scroll_direction', 'direction'))
   if (action === 'wait') {
@@ -149,8 +159,13 @@ export const browserLabel = (tool: string, input: unknown, host?: string): strin
     return h === undefined ? 'Ran JS' : `Ran JS on ${h}`
   }
   if (name === 'browser_batch') {
-    const n = arrayLen(input)
-    return n === undefined ? 'Ran browser steps' : `Ran ${n} browser step${n === 1 ? '' : 's'}`
+    const inner = batchCalls(input)
+    if (inner.length === 0) {
+      const n = arrayLen(input)
+      return n === undefined ? 'Ran browser steps' : `Ran ${n} browser step${n === 1 ? '' : 's'}`
+    }
+    const detail = countParts(inner)
+    return `Ran ${inner.length} browser step${inner.length === 1 ? '' : 's'}${detail ? ` (${detail})` : ''}`
   }
   if (name === 'browser_click') return withTarget('Clicked', target(input))
   if (name === 'browser_hover') return withTarget('Hovered', target(input))
@@ -160,6 +175,8 @@ export const browserLabel = (tool: string, input: unknown, host?: string): strin
   }
   if (name === 'browser_press_key') return withTarget('Pressed', str(input, 'key'))
   if (name === 'browser_fill_form' || name === 'form_input') {
+    const summary = summaryOf(input)
+    if (summary !== undefined) return `Filled field · ${summary}`
     const fields = rec(input).fields
     return Array.isArray(fields) ? `Filled ${fields.length} field${fields.length === 1 ? '' : 's'}` : 'Filled form field'
   }
@@ -169,6 +186,22 @@ export const browserLabel = (tool: string, input: unknown, host?: string): strin
   }
   return CHROME[name] ?? `Browser ${name.replace(/^browser_/, '').replace(/_/g, ' ')}`
 }
+
+export const batchCalls = (input: unknown): BrowserCallLike[] => {
+  const actions = rec(input).actions
+  if (!Array.isArray(actions)) return []
+  return actions.flatMap(a => {
+    const item = rec(a)
+    return typeof item.name === 'string' ? [{ tool: `mcp__claude-in-chrome__${item.name}`, input: item.input }] : []
+  })
+}
+
+const expandBatches = (calls: readonly BrowserCallLike[]): BrowserCallLike[] =>
+  calls.flatMap(c => {
+    if (browserName(c.tool) !== 'browser_batch') return [c]
+    const inner = batchCalls(c.input)
+    return inner.length > 0 ? inner.map(i => ({ ...i, isErrored: c.isErrored })) : [c]
+  })
 
 export const browserCategory = (tool: string, input: unknown): BrowserCategory => {
   const name = browserName(tool)
@@ -192,7 +225,7 @@ export const browserCategory = (tool: string, input: unknown): BrowserCategory =
 
 export const browserHost = (calls: readonly BrowserCallLike[]): string | undefined => {
   let host: string | undefined
-  for (const c of calls) {
+  for (const c of expandBatches(calls)) {
     const url = str(c.input, 'url')
     const h = url === undefined ? null : hostOf(url)
     if (h !== null) host = h
@@ -210,20 +243,27 @@ const NOUNS: [BrowserCategory, string, string][] = [
   ['scroll', 'scroll', 'scrolls'],
 ]
 
-export const browserRunText = (calls: readonly BrowserCallLike[], withFailed: boolean = false): string => {
-  const host = browserHost(calls)
+const countParts = (calls: readonly BrowserCallLike[]): string => {
   const counts = new Map<BrowserCategory, number>()
   for (const c of calls) {
     const cat = browserCategory(c.tool, c.input)
     counts.set(cat, (counts.get(cat) ?? 0) + 1)
   }
-  const parts = NOUNS.flatMap(([cat, one, many]) => {
+  return NOUNS.flatMap(([cat, one, many]) => {
     const n = counts.get(cat) ?? 0
     return n === 0 ? [] : [`${n} ${n === 1 ? one : many}`]
-  }).slice(0, 4)
-  const n = calls.length
+  }).slice(0, 4).join(', ')
+}
+
+export const browserRunText = (calls: readonly BrowserCallLike[], withFailed: boolean = false): string => {
+  const host = browserHost(calls)
+  const expanded = expandBatches(calls)
+  const joined = countParts(expanded)
+  const parts = joined ? joined.split(', ') : []
+  const n = expanded.length
   const head = `Browsed ${host ?? 'page'} · ${n} action${n === 1 ? '' : 's'}`
   const detail = parts.length > 0 ? ` (${parts.join(', ')})` : ''
   const failed = withFailed ? calls.filter(c => c.isErrored).length : 0
+  void parts
   return `${head}${detail}${failed > 0 ? ` · ${failed} failed` : ''}`
 }

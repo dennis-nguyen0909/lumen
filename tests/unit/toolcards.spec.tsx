@@ -448,3 +448,23 @@ describe('todoCard and taskRow', () => {
     clean(taskRow({ taskId: '5', status: 'deleted' }, null, ctx))
   })
 })
+
+describe('glab 1.99 real output shapes', () => {
+  test('ci list rows with a Ref column are pipelines, not jobs', async () => {
+    const { parseGlab } = await import('../../hooks/dev/glab')
+    const out = 'Showing 3 pipelines on group/proj. (Page 1)\n\nState\tIID\tRef\tCreated\n(running) • #2101\t(#901)\tdevelop\t(about 2 hours ago)\n(running) • #2100\t(#900)\tfeat-x\t(about 3 hours ago)\n(success) • #2099\t(#899)\tdevelop\t(about 5 hours ago)\n'
+    const r = parseGlab(out, 'glab ci list') as { kind: string; pipelines: { id?: string; status: string; ref?: string; jobs: unknown[] }[] }
+    expect(r.kind).toBe('ci')
+    expect(r.pipelines.length).toBe(3)
+    expect(r.pipelines[0]).toMatchObject({ id: '2101', status: 'running', ref: 'develop' })
+    expect(r.pipelines[2]!.status).toBe('success')
+  })
+  test('ci status job rows still parse as one pipeline with jobs', async () => {
+    const { parseGlab } = await import('../../hooks/dev/glab')
+    const out = '(created) • 00m 00s\tbuild\t\tbuild-image\n(running) • 01m 12s\ttest\t\tunit-tests\n(manual) • 00m 00s\tdeploy\t\tdeploy-prod\n\nhttps://gitlab.example.com/g/p/-/pipelines/2101\nSHA: abc123\nPipeline state: running\n'
+    const r = parseGlab(out, 'glab ci status') as { kind: string; pipelines: { status: string; jobs: unknown[] }[] }
+    expect(r.kind).toBe('ci')
+    expect(r.pipelines.length).toBe(1)
+    expect(r.pipelines[0]!.jobs.length).toBe(3)
+  })
+})
