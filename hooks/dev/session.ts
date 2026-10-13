@@ -61,7 +61,7 @@ export type SuggestState = { failingTests: string[]; lastError?: string; typeche
 
 export const nextSuggestions = (s: SuggestState): string[] => {
   const out: string[] = []
-  if (s.failingTests.length > 0) out.push(`fix the failing test ${s.failingTests[0]!.replace(/\s+/g, ' ').slice(0, 60)}`)
+  if (s.failingTests.length > 0) out.push(`fix the failing test "${s.failingTests[0]!.replace(/[^\w .\/:>()\[\]#,+@=-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60)}"`)
   if (s.lastError || s.failingTests.length > 0) out.push('/lumen explain')
   if (s.typecheckFailed) out.push('run the type check again')
   else if (s.failingTests.length > 0) out.push('run the tests again')
