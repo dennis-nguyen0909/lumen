@@ -12,7 +12,8 @@
     "snapshot:update": "UPDATE_SNAPSHOTS=1 bun test tests/unit/snapshot.spec.tsx tests/unit/budget.spec.tsx",
     "vendor:check": "bun scripts/vendor-check.mjs",
     "check:comments": "bun scripts/check-comments.mjs",
-    "check:versions": "bun scripts/check-versions.mjs"
+    "check:versions": "bun scripts/check-versions.mjs",
+    "preview:build": "bun scripts/preview/scenes.tsx"
   },
   "devDependencies": {
     "@types/bun": "^1.4.2",

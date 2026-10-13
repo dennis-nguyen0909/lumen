@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>lumen outline pane</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+.term{--lh:17px;font-family:"JetBrains Mono","SF Mono",Menlo,Monaco,Consolas,"DejaVu Sans Mono","Liberation Mono",monospace;font-size:14px;line-height:var(--lh);font-variant-ligatures:none;font-kerning:none;white-space:pre-wrap;-webkit-font-smoothing:antialiased;tab-size:4}
+.term .b{display:flex;min-width:0;position:relative}
+.term .t{min-width:0;white-space:pre-wrap;word-break:break-word}
+.term .tr{white-space:pre;overflow:hidden;text-overflow:ellipsis}
+.term .s{white-space:pre-wrap}
+.term .g{display:inline-block;width:1ch;text-align:center;font-style:normal;overflow:visible;white-space:pre;vertical-align:top;height:var(--lh)}
+.term .g2{width:2ch}
+.term .bd::before{content:"";position:absolute;left:.5ch;right:.5ch;top:calc(var(--lh)/2);bottom:calc(var(--lh)/2);border:1px solid var(--bc,currentColor);border-radius:6px;pointer-events:none}
+.term .bd-bold::before{border-width:2px}
+.term .bd-double::before{border-width:3px;border-style:double;border-radius:2px}
+.term .bd-single::before,.term .bd-classic::before{border-radius:1px}
+.term .btn{white-space:pre}
+.term .code{display:block;min-width:0;width:100%}
+.term .dl{white-space:pre-wrap;min-height:var(--lh)}
+.term .gut{opacity:.45;display:inline-block;width:4ch;white-space:pre}
+.term .mk{display:inline-block;width:2ch;white-space:pre;text-align:left}
+.term .raster{display:block}
+.term .rr{display:flex;height:var(--lh);white-space:pre}
+.term .c{display:inline-block;height:var(--lh);font-style:normal;overflow:hidden;white-space:pre;flex:none}
+.term .svg svg{max-width:100%;height:auto}
+
+body{min-height:100vh;padding:28px;background:linear-gradient(135deg,#3b4262 0%,#232840 55%,#171a2b 100%);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.win{width:max-content;border-radius:10px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.08)}
+.bar{height:34px;display:flex;align-items:center;padding:0 14px;position:relative}
+.dots{display:flex;gap:8px}
+.dots i{width:12px;height:12px;border-radius:50%;display:block}
+.ttl{position:absolute;left:0;right:0;text-align:center;font-size:12.5px;letter-spacing:.2px;pointer-events:none}
+.pad{padding:14px 18px 18px}
+</style></head>
+<body>
+<div class="win" id="win" data-scene="outline">
+<div class="bar" style="background:#2c2d37;color:#98989d"><div class="dots"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div><div class="ttl">claude — /lumen outline</div></div>
+<div class="pad" style="background:#1a1b26"><div class="term" style="width:112ch;background:#1a1b26;color:#c0caf5"><div class="b" style="flex-direction:row;height:calc(36 * var(--lh))"><div class="b" style="flex-direction:column;width:61ch"><div class="b" style="flex-direction:column"><div class="b bd bd-round" style="flex-direction:row;padding-top:calc(0 * var(--lh) + var(--lh));padding-bottom:calc(0 * var(--lh) + var(--lh));padding-left:calc(1 * 1ch + 1ch);padding-right:calc(1 * 1ch + 1ch);align-self:flex-start;--bc:#bb9af7"><div class="b" style="flex-direction:column"><div class="t" style="color:#7aa2f7">show me failures per day as a chart</div></div></div><div class="t"> </div><div class="b" style="flex-direction:row"><div class="b" style="flex-direction:row;flex-shrink:0;width:2ch"><div class="t" style="color:#bb9af7;font-weight:700"><i class="g">●</i></div></div><div class="b" style="flex-direction:column;flex-shrink:1"><div class="b" style="flex-direction:column;column-gap:1ch;row-gap:calc(1 * var(--lh))"><div class="t">Failures cluster on Friday, right after the nightly dependency bump.</div><div class="b" style="flex-direction:column"><div class="b" style="flex-direction:row;column-gap:2ch"><div class="t" style="color:#7aa2f7;font-weight:700">Failures per day</div><span class="btn" style="opacity:.6">[ <i class="g">⧉</i> source ]</span></div><div class="b" style="flex-direction:row"><div class="t" style="color:#7982b4">7 
+  
+  
+  
+  
+  
+  
+  
+  
+0 </div><div class="raster"><div class="rr"><i class="c" style="width:32ch;background:transparent"></i><i class="c" style="width:7ch;background-image:linear-gradient(#7aa2f7 50%,#7aa2f7 50%);background-size:1ch 100%"></i><i class="c" style="width:1ch;background:transparent"></i></div><div class="rr"><i class="c" style="width:32ch;background:transparent"></i><i class="c" style="width:7ch;background-image:linear-gradient(#7aa2f7 50%,#7aa2f7 50%);background-size:1ch 100%"></i><i class="c" style="width:1ch;background:transparent"></i></div><div class="rr"><i class="c" style="width:32ch;background:transparent"></i><i class="c" style="width:7ch;background-image:linear-gradient(#7aa2f7 50%,#7aa2f7 50%);background-size:1ch 100%"></i><i class="c" style="width:1ch;background:transparent"></i></div><div class="rr"><i class="c" style="width:32ch;background:transparent"></i><i class="c" style="width:7ch;background-image:linear-gradient(#7aa2f7 50%,#7aa2f7 50%);background-size:1ch 100%"></i><i class="c" style="width:1ch;background:transparent"></i></div><div class="rr"><i class="c" style="width:32ch;background:transparent"></i><i class="c" style="width:7ch;background-image:linear-gradient(#7aa2f7 50%,#7aa2f7 50%);background-size:1ch 100%"></i><i class="c" style="width:1ch;background:transparent"></i></div><div class="rr"><i class="c" style="width:32ch;background:transparent"></i><i class="c" style="width:7ch;background-image:linear-gradient(#7aa2f7 50%,#7aa2f7 50%);background-size:1ch 100%"></i><i class="c" style="width:1ch;background:transparent"></i></div><div class="rr"><i class="c" style="width:16ch;background:transparent"></i><i class="c" style="width:7ch;background-image:linear-gradient(#7aa2f7 50%,#7aa2f7 50%);background-size:1ch 100%"></i><i class="c" style="width:9ch;background:transparent"></i><i class="c" style="width:7ch;background-image:linear-gradient(#7aa2f7 50%,#7aa2f7 50%);background-size:1ch 100%"></i><i class="c" style="width:1ch;background:transparent"></i></div><div class="rr"><i class="c" style="width:16ch;background:transparent"></i><i class="c" style="width:7ch;background-image:linear-gradient(#7aa2f7 50%,#7aa2f7 50%);background-size:1ch 100%"></i><i class="c" style="width:1ch;background:transparent"></i><i class="c" style="width:7ch;background-image:linear-gradient(#7aa2f7 50%,#7aa2f7 50%);background-size:1ch 100%"></i><i class="c" style="width:1ch;background:transparent"></i><i class="c" style="width:7ch;background-image:linear-gradient(#7aa2f7 50%,#7aa2f7 50%);background-size:1ch 100%"></i><i class="c" style="width:1ch;background:transparent"></i></div><div class="rr"><i class="c" style="width:7ch;background-image:linear-gradient(#7aa2f7 50%,#7aa2f7 50%);background-size:1ch 100%"></i><i class="c" style="width:9ch;background:transparent"></i><i class="c" style="width:7ch;background-image:linear-gradient(#7aa2f7 50%,#7aa2f7 50%);background-size:1ch 100%"></i><i class="c" style="width:1ch;background:transparent"></i><i class="c" style="width:7ch;background-image:linear-gradient(#7aa2f7 50%,#7aa2f7 50%);background-size:1ch 100%"></i><i class="c" style="width:1ch;background:transparent"></i><i class="c" style="width:7ch;background-image:linear-gradient(#7aa2f7 50%,#7aa2f7 50%);background-size:1ch 100%"></i><i class="c" style="width:1ch;background:transparent"></i></div><div class="rr"><i class="c" style="width:7ch;background-image:linear-gradient(#7aa2f7 50%,#7aa2f7 50%);background-size:1ch 100%"></i><i class="c" style="width:1ch;background:transparent"></i><i class="c" style="width:7ch;background-image:linear-gradient(transparent 50%,#7aa2f7 50%);background-size:1ch 100%"></i><i class="c" style="width:1ch;background:transparent"></i><i class="c" style="width:7ch;background-image:linear-gradient(#7aa2f7 50%,#7aa2f7 50%);background-size:1ch 100%"></i><i class="c" style="width:1ch;background:transparent"></i><i class="c" style="width:7ch;background-image:linear-gradient(#7aa2f7 50%,#7aa2f7 50%);background-size:1ch 100%"></i><i class="c" style="width:1ch;background:transparent"></i><i class="c" style="width:7ch;background-image:linear-gradient(#7aa2f7 50%,#7aa2f7 50%);background-size:1ch 100%"></i><i class="c" style="width:1ch;background:transparent"></i></div></div></div><div class="t tr" style="color:#7982b4">     Mon     Tue     Wed     Thu     Fri</div></div></div></div></div><div class="b" style="flex-direction:row;width:100%;justify-content:flex-end"><div class="b" style="flex-direction:row;width:45ch;justify-content:flex-end"><div class="t tr"><span style="color:#7982b4">Read 1 file, ran 1 command</span><span style="color:#7982b4"> · last: bun test</span></div><div class="t"> </div><div class="t" style="color:#9ece6a"><i class="g">●</i></div></div></div><div class="t"> </div><div class="b bd bd-round" style="flex-direction:row;padding-top:calc(0 * var(--lh) + var(--lh));padding-bottom:calc(0 * var(--lh) + var(--lh));padding-left:calc(1 * 1ch + 1ch);padding-right:calc(1 * 1ch + 1ch);align-self:flex-start;--bc:#bb9af7"><div class="b" style="flex-direction:column"><div class="t" style="color:#7aa2f7">write a handoff for the on-call</div></div></div><div class="t"> </div><div class="b" style="flex-direction:row"><div class="b" style="flex-direction:row;flex-shrink:0;width:2ch"><div class="t" style="color:#bb9af7;font-weight:700"><i class="g">●</i></div></div><div class="b" style="flex-direction:column;flex-shrink:1"><div class="b" style="flex-direction:column;column-gap:1ch;row-gap:calc(1 * var(--lh))"><div class="b" style="flex-direction:column"><div class="t"><span style="color:#7aa2f7;font-weight:700">Handoff</span></div><div class="t" style="color:#3b4261">━━━━━━━</div></div><div class="b" style="flex-direction:row;column-gap:1ch;align-items:flex-start"><div class="b" style="flex-direction:column;flex-shrink:1"><div class="b" style="flex-direction:column"><div class="b" style="flex-direction:row"><div class="b" style="flex-direction:row;flex-shrink:0;width:4ch"><div class="t" style="color:#9ece6a;font-weight:700">[<i class="g">✓</i>]</div></div><div class="b" style="flex-direction:column;flex-shrink:1"><div class="b" style="flex-direction:column"><div class="t"><span style="color:#7982b4;text-decoration:line-through;opacity:.6">Serialized the token refresh</span></div></div></div></div><div class="b" style="flex-direction:row"><div class="b" style="flex-direction:row;flex-shrink:0;width:4ch"><div class="t" style="color:#9ece6a;font-weight:700">[<i class="g">✓</i>]</div></div><div class="b" style="flex-direction:column;flex-shrink:1"><div class="b" style="flex-direction:column"><div class="t"><span style="color:#7982b4;text-decoration:line-through;opacity:.6">Added a regression test</span></div></div></div></div><div class="b" style="flex-direction:row"><div class="b" style="flex-direction:row;flex-shrink:0;width:4ch"><div class="t" style="color:#7982b4">[ ]</div></div><div class="b" style="flex-direction:column;flex-shrink:1"><div class="b" style="flex-direction:column"><div class="t">Watch Friday's dependency bump</div></div></div></div></div></div><div class="b" style="flex-direction:row;flex-shrink:0"><span class="btn" style="opacity:.6">[ <i class="g">⧉</i> copy ]</span></div></div></div></div></div></div></div><div class="b" style="flex-direction:row;width:1ch"><div class="t" style="color:#3b4261">│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│</div></div><div class="b" style="flex-direction:column;width:50ch;height:calc(36 * var(--lh))"><div class="t"><span style="color:#bb9af7;font-weight:700">lumen · outline</span><span style="color:#7982b4">  (docked pane)</span></div><div class="b" style="flex-direction:column;flex-grow:1;padding-left:calc(1 * 1ch);padding-right:calc(1 * 1ch);width:100%;height:100%;background:#1a1b26"><div class="b" style="flex-direction:row;margin-top:calc(1 * var(--lh))"><div class="t" style="color:#bb9af7;font-weight:700">Turns · 5 </div><div class="t" style="color:#7982b4">──────────────────────────────────────</div></div><div class="b" style="flex-direction:column"><div class="b" style="flex-direction:row"><div class="t" style="color:#ff9e64;font-weight:700">   1  </div><div class="t tr" style="color:#c0caf5">why is the login test flaky?</div></div><div class="b" style="flex-direction:row;column-gap:2ch"><div class="t" style="color:#7982b4">      1 code block · 5 tool calls</div><span class="btn plain">copy code</span></div></div><div class="b" style="flex-direction:column"><div class="b" style="flex-direction:row"><div class="t" style="color:#ff9e64;font-weight:700">   2  </div><div class="t tr" style="color:#c0caf5">add a regression test for the refresh race</div></div><div class="b" style="flex-direction:row;column-gap:2ch"><div class="t" style="color:#7982b4">      2 code blocks · 4 tool calls</div><span class="btn plain">copy code</span></div></div><div class="b" style="flex-direction:column"><div class="b" style="flex-direction:row"><div class="t" style="color:#ff9e64;font-weight:700">   3  </div><div class="t tr" style="color:#c0caf5">bump the retry timeout and update the docs</div></div><div class="b" style="flex-direction:row;column-gap:2ch"><div class="t" style="color:#7982b4">      3 tool calls</div><span class="s"></span></div></div><div class="b" style="flex-direction:column"><div class="b" style="flex-direction:row"><div class="t" style="color:#ff9e64;font-weight:700">   4  </div><div class="t tr" style="color:#c0caf5">show me failures per day as a chart</div></div><div class="b" style="flex-direction:row;column-gap:2ch"><div class="t" style="color:#7982b4">      1 code block · 2 tool calls</div><span class="btn plain">copy code</span></div></div><div class="b" style="flex-direction:column"><div class="b" style="flex-direction:row"><div class="t" style="color:#bb9af7;font-weight:700"><i class="g">▸</i>  5  </div><div class="t tr" style="color:#c0caf5">write a handoff for the on-call</div></div><span class="s"></span></div><div class="b" style="flex-direction:row;margin-top:calc(1 * var(--lh))"><div class="t" style="color:#bb9af7;font-weight:700">Files touched · 4 </div><div class="t" style="color:#7982b4">──────────────────────────────</div></div><div class="b" style="flex-direction:row"><div class="t" style="color:#9ece6a">  +12</div><div class="t" style="color:#f7768e">   <i class="g">−</i>3 </div><div class="t" style="color:#bb9af7"><i class="g">▮</i><i class="g">▮</i><i class="g">▮</i><i class="g">▮</i><i class="g">▮</i><i class="g">▮</i></div><div class="t" style="color:#7982b4"> </div><span class="btn plain">src/auth/retry.ts</span></div><div class="b" style="flex-direction:row"><div class="t" style="color:#9ece6a">   +6</div><div class="t" style="color:#f7768e">   <i class="g">−</i>1 </div><div class="t" style="color:#bb9af7"><i class="g">▮</i><i class="g">▮</i><i class="g">▮</i></div><div class="t" style="color:#7982b4"><i class="g">▯</i><i class="g">▯</i><i class="g">▯</i> </div><span class="btn plain">tests/login.spec.ts</span></div><div class="b" style="flex-direction:row"><div class="t" style="color:#9ece6a">   +4</div><div class="t" style="color:#f7768e">   <i class="g">−</i>0 </div><div class="t" style="color:#bb9af7"><i class="g">▮</i><i class="g">▮</i></div><div class="t" style="color:#7982b4"><i class="g">▯</i><i class="g">▯</i><i class="g">▯</i><i class="g">▯</i> </div><span class="btn plain">docs/auth.md</span></div><div class="b" style="flex-direction:row"><div class="t" style="color:#9ece6a">   +2</div><div class="t" style="color:#f7768e">   <i class="g">−</i>2 </div><div class="t" style="color:#bb9af7"><i class="g">▮</i><i class="g">▮</i></div><div class="t" style="color:#7982b4"><i class="g">▯</i><i class="g">▯</i><i class="g">▯</i><i class="g">▯</i> </div><span class="btn plain">src/auth/session.ts</span></div><div class="t"> </div><div class="t" style="color:#7982b4">press a row to copy · /lumen search · /lumen export</div></div></div></div></div></div>
+</div>
+</body></html>

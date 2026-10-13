@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>lumen wide diagram</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+.term{--lh:17px;font-family:"JetBrains Mono","SF Mono",Menlo,Monaco,Consolas,"DejaVu Sans Mono","Liberation Mono",monospace;font-size:14px;line-height:var(--lh);font-variant-ligatures:none;font-kerning:none;white-space:pre-wrap;-webkit-font-smoothing:antialiased;tab-size:4}
+.term .b{display:flex;min-width:0;position:relative}
+.term .t{min-width:0;white-space:pre-wrap;word-break:break-word}
+.term .tr{white-space:pre;overflow:hidden;text-overflow:ellipsis}
+.term .s{white-space:pre-wrap}
+.term .g{display:inline-block;width:1ch;text-align:center;font-style:normal;overflow:visible;white-space:pre;vertical-align:top;height:var(--lh)}
+.term .g2{width:2ch}
+.term .bd::before{content:"";position:absolute;left:.5ch;right:.5ch;top:calc(var(--lh)/2);bottom:calc(var(--lh)/2);border:1px solid var(--bc,currentColor);border-radius:6px;pointer-events:none}
+.term .bd-bold::before{border-width:2px}
+.term .bd-double::before{border-width:3px;border-style:double;border-radius:2px}
+.term .bd-single::before,.term .bd-classic::before{border-radius:1px}
+.term .btn{white-space:pre}
+.term .code{display:block;min-width:0;width:100%}
+.term .dl{white-space:pre-wrap;min-height:var(--lh)}
+.term .gut{opacity:.45;display:inline-block;width:4ch;white-space:pre}
+.term .mk{display:inline-block;width:2ch;white-space:pre;text-align:left}
+.term .raster{display:block}
+.term .rr{display:flex;height:var(--lh);white-space:pre}
+.term .c{display:inline-block;height:var(--lh);font-style:normal;overflow:hidden;white-space:pre;flex:none}
+.term .svg svg{max-width:100%;height:auto}
+
+body{min-height:100vh;padding:28px;background:linear-gradient(135deg,#3b4262 0%,#232840 55%,#171a2b 100%);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.win{width:max-content;border-radius:10px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.08)}
+.bar{height:34px;display:flex;align-items:center;padding:0 14px;position:relative}
+.dots{display:flex;gap:8px}
+.dots i{width:12px;height:12px;border-radius:50%;display:block}
+.ttl{position:absolute;left:0;right:0;text-align:center;font-size:12.5px;letter-spacing:.2px;pointer-events:none}
+.pad{padding:14px 18px 18px}
+</style></head>
+<body>
+<div class="win" id="win" data-scene="wide-diagram">
+<div class="bar" style="background:#2c2d37;color:#98989d"><div class="dots"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div><div class="ttl">claude — narrow terminal (80 columns)</div></div>
+<div class="pad" style="background:#1a1b26"><div class="term" style="width:80ch;background:#1a1b26;color:#c0caf5"><div class="b" style="flex-direction:column"><div class="b bd bd-round" style="flex-direction:row;padding-top:calc(0 * var(--lh) + var(--lh));padding-bottom:calc(0 * var(--lh) + var(--lh));padding-left:calc(1 * 1ch + 1ch);padding-right:calc(1 * 1ch + 1ch);align-self:flex-start;--bc:#bb9af7"><div class="b" style="flex-direction:column"><div class="t" style="color:#7aa2f7">draw the login flow as a sequence diagram</div></div></div><div class="t"> </div><div class="b" style="flex-direction:row"><div class="b" style="flex-direction:row;flex-shrink:0;width:2ch"><div class="t" style="color:#bb9af7;font-weight:700"><i class="g">●</i></div></div><div class="b" style="flex-direction:column;flex-shrink:1"><div class="b" style="flex-direction:column;column-gap:1ch;row-gap:calc(1 * var(--lh))"><div class="b" style="flex-direction:column"><div class="b" style="flex-direction:row;column-gap:2ch"><div class="t" style="color:#7aa2f7;font-weight:700">Sequence diagram</div><div class="b" style="flex-direction:row;column-gap:1ch"><span class="btn" style="opacity:.6">[ <i class="g">⧉</i> source ]</span><span class="btn" style="opacity:.6">[ <i class="g">⧉</i> art ]</span></div></div><div class="b" style="flex-direction:column"><div class="t tr"><span style="color:#7982b4">too wide for 74 cols (needs 152), shown as steps</span></div><div class="t tr"><span style="color:#ff9e64"> 1. </span><span style="color:#7aa2f7">Browser extension</span><span style="color:#7982b4"> <i class="g">→</i> </span><span style="color:#9ece6a">API gateway</span><span style="color:#7982b4">: </span>POST /login with credentials</div><div class="t tr"><span style="color:#ff9e64"> 2. </span><span style="color:#9ece6a">API gateway</span><span style="color:#7982b4"> <i class="g">→</i> </span><span style="color:#e0af68">Authentication service</span><span style="color:#7982b4">: </span>Validate credentials</div><div class="t tr"><span style="color:#ff9e64"> 3. </span><span style="color:#e0af68">Authentication service</span><span style="color:#7982b4"> <i class="g">→</i> </span><span style="color:#f7768e">Session store</span><span style="color:#7982b4">: </span>Create session token</div><div class="t tr"><span style="color:#ff9e64"> 4. </span><span style="color:#f7768e">Session store</span><span style="color:#7982b4"> <i class="g">⇠</i> </span><span style="color:#e0af68">Authentication service</span><span style="color:#7982b4">: Token stored</span></div><div class="t tr"><span style="color:#ff9e64"> 5. </span><span style="color:#e0af68">Authentication service</span><span style="color:#7982b4"> <i class="g">→</i> </span><span style="color:#bb9af7">Primary database</span><span style="color:#7982b4">: </span>Record login event</div><div class="t tr"><span style="color:#ff9e64"> 6. </span><span style="color:#e0af68">Authentication service</span><span style="color:#7982b4"> <i class="g">→</i> </span><span style="color:#7dcfff">Background job queue</span><span style="color:#7982b4">: </span>Enqueue welcome email</div><div class="t tr"><span style="color:#ff9e64"> 7. </span><span style="color:#e0af68">Authentication service</span><span style="color:#7982b4"> <i class="g">⇠</i> </span><span style="color:#9ece6a">API gateway</span><span style="color:#7982b4">: Session cookie</span></div><div class="t tr"><span style="color:#ff9e64"> 8. </span><span style="color:#9ece6a">API gateway</span><span style="color:#7982b4"> <i class="g">⇠</i> </span><span style="color:#7aa2f7">Browser extension</span><span style="color:#7982b4">: 200 OK</span></div></div></div></div></div></div></div></div></div>
+</div>
+</body></html>

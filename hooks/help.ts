@@ -11,6 +11,10 @@ export const HELP = `# lumen
 | Command | What it does |
 | --- | --- |
 | \`/lumen outline\` | open the Outline pane: turns, code blocks, files touched |
+| \`/lumen search [query]\` | search this session; bookmark and copy results |
+| \`/lumen setup\` | check your terminal and get fix-it advice |
+| \`/lumen export [file.html]\` | export this session as a standalone HTML page |
+| \`/lumen <theme>\` | shortcut for \`/lumen theme <theme>\` |
 | \`/lumen band\` | show or hide the cockpit band above the prompt |
 | \`/lumen theme <name>\` | switch theme |
 | \`/lumen copy\` | copy the last reply |

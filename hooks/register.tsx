@@ -332,6 +332,7 @@ export const register: Register = async (on, options) => {
     }
     if (sub === 'theme') {
       const name = rest[0] ?? ''
+      if (name === '') return { text: `Current theme: ${theme.name}. Themes: ${PRESET_NAMES.join(', ')}, random. Switch with /lumen <theme>.` }
       if (!PRESET_NAMES.includes(name) && name !== 'random') return { text: `Unknown theme “${name}”. Themes: ${PRESET_NAMES.join(', ')}, random` }
       const result = await $.config.set({ key: `${$.plugin.name}.theme`, value: name })
       if (result.deny) return { text: `Could not switch theme: ${result.deny}` }
