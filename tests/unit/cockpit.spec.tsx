@@ -161,9 +161,11 @@ describe('compact', () => {
     const t = compactInstructions({ files: [{ file: '/a/b.ts', added: 2, removed: 1 }], failingTests: ['x works'], lastError: 'bad', openSteps: ['do it'], background: ['srv'] })
     expect(t).toContain('"a/b.ts" (+2 -1)')
     expect(t).toContain('x works')
-    expect(t).toContain('Last error: bad')
+    expect(t).toContain('last command failed')
+    expect(t).not.toContain('bad')
     expect(t).toContain('do it')
-    expect(t).toContain('srv')
+    expect(t).toContain('still running: 1')
+    expect(t).not.toContain('srv')
   })
   test('empty state gives empty text', () => {
     expect(compactInstructions({ files: [], failingTests: [], openSteps: [], background: [] })).toBe('')
