@@ -199,7 +199,7 @@ export const paneFrame = (ctx: RenderCtx, children: RenderNode[]): RenderNode =>
   const { Box } = ctx.el
   const bg = ctx.theme.isMono ? {} : { backgroundColor: ctx.theme.tokens.background }
   return (
-    <Box flexDirection="column" flexGrow={1} width="100%" height="100%" paddingX={1} {...bg}>
+    <Box flexDirection="column" flexGrow={1} paddingX={1} {...bg}>
       {children}
     </Box>
   )
