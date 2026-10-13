@@ -81,8 +81,9 @@ describe('P1 link safety', () => {
 })
 
 describe('P1 code unframed', () => {
+  const engine = style({ codeHighlight: 'engine' })
   test('no border, header then indented Code', () => {
-    const { tree } = render([code(lines(5))])
+    const { tree } = render([code(lines(5))], engine)
     expect(ofType(tree, 'Box').some(b => b.props.borderStyle !== undefined)).toBe(false)
     const indented = ofType(tree, 'Box').find(b => b.props.paddingLeft === 2 && ofType(b, 'Code').length === 1)
     expect(indented).toBeTruthy()
@@ -90,17 +91,17 @@ describe('P1 code unframed', () => {
   })
 
   test('fold at over 30 lines to 20 with show less', () => {
-    const folded = render([code(lines(31))])
+    const folded = render([code(lines(31))], engine)
     expect(String(ofType(folded.tree, 'Code')[0]!.props.source).split('\n').length).toBe(20)
     expect(buttons(folded.tree).map(buttonLabel)).toContain('+11 more lines')
-    const open = render([code(lines(31))], { folded: new Set(['m1:code:0']) })
+    const open = render([code(lines(31))], { ...engine, folded: new Set(['m1:code:0']) })
     expect(buttons(open.tree).map(buttonLabel)).toContain('show less')
-    expect(render([code(lines(30))]).tree).toBeTruthy()
-    expect(buttons(render([code(lines(30))]).tree).map(buttonLabel)).toEqual(['[ ⧉ copy ]'])
+    expect(render([code(lines(30))], engine).tree).toBeTruthy()
+    expect(buttons(render([code(lines(30))], engine).tree).map(buttonLabel)).toEqual(['⧉ copy'])
   })
 
   test('copyButtons false hides copy and fold', () => {
-    const { tree } = render([code(lines(50))], style({ copyButtons: false }))
+    const { tree } = render([code(lines(50))], style({ copyButtons: false, codeHighlight: 'engine' }))
     expect(buttons(tree).length).toBe(0)
     expect(String(ofType(tree, 'Code')[0]!.props.source).split('\n').length).toBe(50)
   })
@@ -147,9 +148,14 @@ describe('P2 copy buttons on lists, quotes, alerts', () => {
   })
 
   test('ordered numbers preserved', () => {
-    const { tree, ctx } = render(parseFull('3. a\n4. b'))
+    const { tree, ctx } = render(parseFull('3. a\n4. b\n5. c\n6. d'))
     press(buttons(tree)[0]!)
-    expect(ctx.calls.copies[0]).toBe('3. a\n4. b')
+    expect(ctx.calls.copies[0]).toBe('3. a\n4. b\n5. c\n6. d')
+  })
+
+  test('short plain lists get no copy button', () => {
+    const { tree } = render(parseFull('- a\n- b'))
+    expect(buttons(tree).length).toBe(0)
   })
 
   test('quote and alert copy without the > prefix', () => {

@@ -2,6 +2,8 @@ import type { RenderNode } from 'claude-code'
 import type { Block, RenderCtx } from '../contracts'
 import { isDiagramLang, renderDiagram } from './diagram'
 import { styleOf } from '../contracts'
+import { codeRows, diffRows, parseDiff } from './codeView'
+import { canonicalLang } from './highlight'
 import { mutedProps, tint } from './style'
 
 type CodeBlock = Extract<Block, { type: 'code' }>
@@ -29,7 +31,14 @@ export const renderCode = (node: CodeBlock, ctx: RenderCtx, path: string): Rende
   const expanded = ctx.folded.has(key)
   const foldable = buttons && !node.isOpen && count > FOLD_OVER
   const folded = foldable && !expanded
-  const source = folded ? lines.slice(0, FOLD_SHOW).join('\n') : node.value
+  const shown = folded ? lines.slice(0, FOLD_SHOW) : lines
+  const source = folded ? shown.join('\n') : node.value
+  const own = styleOf(ctx).codeHighlight === 'lumen'
+  const body = own
+    ? canonicalLang(node.lang) === 'diff'
+      ? diffRows(parseDiff(shown), null, ctx)
+      : codeRows(shown, node.lang, ctx, count > LINE_NUMBERS_OVER ? String(count).length : 0)
+    : null
   const codeProps = {
     source,
     ...(node.lang ? { language: node.lang } : {}),
@@ -47,10 +56,10 @@ export const renderCode = (node: CodeBlock, ctx: RenderCtx, path: string): Rende
             {count} {count === 1 ? 'line' : 'lines'}
           </Text>
         </Text>
-        {buttons && !node.isOpen ? <Button key={`${key}:copy`} dimColor label="[ ⧉ copy ]" onPress={() => ctx.onCopy(node.value)} /> : null}
+        {buttons && !node.isOpen ? <Button key={`${key}:copy`} dimColor label="⧉ copy" onPress={() => ctx.onCopy(node.value)} /> : null}
       </Box>
       <Box flexDirection="column" paddingLeft={CODE_INDENT}>
-        <Code {...codeProps} />
+        {body ?? <Code {...codeProps} />}
       </Box>
       {folded ? (
         <Box paddingLeft={CODE_INDENT}>

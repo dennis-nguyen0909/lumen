@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { DEFAULT_STYLE } from '../../hooks/contracts'
 import type { Block, Inline } from '../../hooks/contracts'
 import { renderBlocks, strWidth, fitWidths, tokenizePlain, copyReplyButton } from '../../hooks/render'
 import {
@@ -213,45 +214,46 @@ describe('table', () => {
   })
 })
 
-describe('code', () => {
+describe('code (engine mode)', () => {
+  const engine = { style: { ...DEFAULT_STYLE, codeHighlight: 'engine' as const } }
   const lines = (n: number) => Array.from({ length: n }, (_, i) => `line ${i + 1}`).join('\n')
 
   test('short code: header, copy button, Code element', () => {
-    const { tree, ctx } = render([code(lines(5))])
+    const { tree, ctx } = render([code(lines(5))], engine)
     const c = ofType(tree, 'Code')[0]!
     expect(c.props.language).toBe('ts')
     expect(c.props.startLine).toBeUndefined()
     expect(textOf(tree)).toContain('ts')
     expect(textOf(tree)).toContain('5 lines')
     const b = buttons(tree)
-    expect(b.map(buttonLabel)).toEqual(['[ ⧉ copy ]'])
+    expect(b.map(buttonLabel)).toEqual(['⧉ copy'])
     press(b[0]!)
     expect(ctx.calls.copies).toEqual([lines(5)])
   })
 
   test('line numbers over 10 lines', () => {
-    const { tree } = render([code(lines(12))])
+    const { tree } = render([code(lines(12))], engine)
     expect(ofType(tree, 'Code')[0]!.props.startLine).toBe(1)
   })
 
   test('folds over 30 lines and toggles', () => {
-    const { tree, ctx } = render([code(lines(100))])
+    const { tree, ctx } = render([code(lines(100))], engine)
     expect(String(ofType(tree, 'Code')[0]!.props.source).split('\n').length).toBe(20)
     const more = buttons(tree).find(b => buttonLabel(b) === '+80 more lines')!
     press(more)
     expect(ctx.calls.toggles).toEqual(['m1:code:0'])
-    const open = render([code(lines(100))], { folded: new Set(['m1:code:0']) })
+    const open = render([code(lines(100))], { ...engine, folded: new Set(['m1:code:0']) })
     expect(String(ofType(open.tree, 'Code')[0]!.props.source).split('\n').length).toBe(100)
   })
 
   test('no buttons while streaming', () => {
-    const { tree } = render([code(lines(100), 'ts', true)])
+    const { tree } = render([code(lines(100), 'ts', true)], engine)
     expect(buttons(tree).length).toBe(0)
     expect(String(ofType(tree, 'Code')[0]!.props.source).split('\n').length).toBe(100)
   })
 
   test('json with 400 lines still uses Code', () => {
-    const { tree } = render([code(lines(400), 'json')])
+    const { tree } = render([code(lines(400), 'json')], engine)
     expect(ofType(tree, 'Code').length).toBe(1)
   })
 

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { DEFAULT_STYLE } from '../../hooks/contracts'
 import { describeShell, programsOf } from '../../hooks/dev/describeShell'
 import { failureLine } from '../../hooks/dev/failure'
 import { compactPath, homeFrom, shortPath, shortenPaths } from '../../hooks/dev/places'
@@ -9,6 +10,7 @@ import { expandedShell, failureRow, quietShellResult, resultDiffCard } from '../
 import { buttonLabel, buttons, colorProps, makeCtx, ofType, press, textOf } from './harness'
 import type { TNode } from './harness'
 
+const engine = { style: { ...DEFAULT_STYLE, codeHighlight: 'engine' as const } }
 const places = { root: '/work/app', home: '/Users/me' }
 const tx = (n: unknown): string => textOf(n as TNode)
 const call = (tool: string, input: unknown, over: Partial<ToolCallLike> = {}): ToolCallLike => ({ tool, input, isRunning: false, isErrored: false, isInterrupted: false, ...over })
@@ -247,7 +249,7 @@ describe('expandedShell', () => {
 describe('resultDiffCard', () => {
   const patch = [{ oldStart: 3, oldLines: 2, newStart: 3, newLines: 3, lines: [' keep', '-old', '+new', '+extra'] }]
   test('headers and counts', () => {
-    const ctx = makeCtx()
+    const ctx = makeCtx(engine)
     const node = resultDiffCard('/work/app/src/a.ts', { structuredPatch: patch }, ctx, places, false, () => {}) as unknown as TNode
     const code = ofType(node, 'Code')[0]!
     expect(String(code.props.source)).toBe('@@ -3,2 +3,3 @@\n keep\n-old\n+new\n+extra')
@@ -257,14 +259,14 @@ describe('resultDiffCard', () => {
     expect(buttons(node).length).toBe(0)
   })
   test('zero counts dimmed', () => {
-    const ctx = makeCtx()
+    const ctx = makeCtx(engine)
     const node = resultDiffCard('a.ts', { type: 'create', content: 'a\nb\n' }, ctx, places, false, () => {}) as unknown as TNode
     expect(String(ofType(node, 'Code')[0]!.props.source)).toBe('@@ -0,0 +1,2 @@\n+a\n+b')
     const removedText = ofType(node, 'Text').find(t => tx(t) === '−0')!
     expect(removedText.props.color).toBe('#777777')
   })
   test('fold and expand', () => {
-    const ctx = makeCtx()
+    const ctx = makeCtx(engine)
     const lines = Array.from({ length: 50 }, (_, i) => `+n${i}`)
     const out = { structuredPatch: [{ oldStart: 1, oldLines: 0, newStart: 1, newLines: 50, lines }] }
     let toggled = 0
@@ -283,7 +285,7 @@ describe('resultDiffCard', () => {
     expect(tx(big)).toContain('… 50 more lines')
   })
   test('multiedit fallback and null', () => {
-    const ctx = makeCtx()
+    const ctx = makeCtx(engine)
     const input = { edits: [{ old_string: 'a\nb', new_string: 'a\nc' }, { old_string: 'x', new_string: 'y' }] }
     const node = resultDiffCard('a.ts', {}, ctx, places, false, () => {}, input) as unknown as TNode
     expect(String(ofType(node, 'Code')[0]!.props.source).match(/@@/g)!.length).toBe(4)

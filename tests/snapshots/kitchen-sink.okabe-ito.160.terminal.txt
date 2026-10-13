@@ -23,7 +23,7 @@ Box{flexDirection="row"}
         Text{color="#56b4e9",underline}: "link"
         ", a bare "
         Text{color="#56b4e9",underline}
-          Link{href="https://example.org/path",label="https://example.org/path"}
+          Link{href="https://example.org/path"}
         ", numbers like "
         Text{color="#f0e442"}: "250ms"
         " and "
@@ -43,81 +43,80 @@ Box{flexDirection="row"}
         Text
           Text{bold,color="#e69f00"}: "Lists"
         Text{color="#757575"}: "━━━━━"
-      Box{alignItems="flex-start",columnGap=1,flexDirection="row"}
-        Box{flexDirection="column",flexShrink=1}
-          Box{flexDirection="column"}
-            Box{flexDirection="row"}
-              Box{flexShrink=0,width=2}
-                Text{color="#9e9e9e"}: "•"
-              Box{flexDirection="column",flexShrink=1}
-                Box{flexDirection="column"}
-                  Text: "Top level item"
-                  Box{flexDirection="column"}
-                    Box{flexDirection="row"}
-                      Box{flexShrink=0,width=2}
-                        Text{color="#9e9e9e"}: "◦"
-                      Box{flexDirection="column",flexShrink=1}
-                        Box{flexDirection="column"}
-                          Text: "Nested item with code:"
-                          Box{flexDirection="column"}
-                            Box{flexDirection="row",justifyContent="space-between"}
-                              Text
-                                Text{bold,color="#56b4e9"}: "bash"
-                                Text{color="#9e9e9e"}: " · 2 lines"
-                              Button{dimColor,label="[ ⧉ copy ]",onPress=fn}
-                            Box{flexDirection="column",paddingLeft=2}
-                              Code{language="bash",source="echo \"nested fence\"\nls -la"}
-                    Box{flexDirection="row"}
-                      Box{flexShrink=0,width=2}
-                        Text{color="#9e9e9e"}: "◦"
-                      Box{flexDirection="column",flexShrink=1}
-                        Box{flexDirection="column"}
-                          Text: "Another nested item"
-                          Box{flexDirection="column"}
-                            Box{flexDirection="row"}
-                              Box{flexShrink=0,width=3}
-                                Text{color="#9e9e9e"}: "1."
-                              Box{flexDirection="column",flexShrink=1}
-                                Box{flexDirection="column"}
-                                  Text: "Ordered child one"
-                            Box{flexDirection="row"}
-                              Box{flexShrink=0,width=3}
-                                Text{color="#9e9e9e"}: "2."
-                              Box{flexDirection="column",flexShrink=1}
-                                Box{flexDirection="column"}
-                                  Text: "Ordered child two"
-            Box{flexDirection="row"}
-              Box{flexShrink=0,width=2}
-                Text{color="#9e9e9e"}: "•"
-              Box{flexDirection="column",flexShrink=1}
-                Box{flexDirection="column"}
-                  Text: "Second top item"
-        Box{flexShrink=0}
-          Button{dimColor,label="⧉ copy",onPress=fn}
-      Box{alignItems="flex-start",columnGap=1,flexDirection="row"}
-        Box{flexDirection="column",flexShrink=1}
-          Box{flexDirection="column"}
-            Box{flexDirection="row"}
-              Box{flexShrink=0,width=3}
-                Text{color="#9e9e9e"}: "1."
-              Box{flexDirection="column",flexShrink=1}
-                Box{flexDirection="column"}
-                  Text: "First"
-            Box{flexDirection="row"}
-              Box{flexShrink=0,width=3}
-                Text{color="#9e9e9e"}: "2."
-              Box{flexDirection="column",flexShrink=1}
-                Box{flexDirection="column"}
-                  Text: "Second"
-                  Box{flexDirection="column"}
-                    Box{flexDirection="row"}
-                      Box{flexShrink=0,width=2}
-                        Text{color="#9e9e9e"}: "◦"
-                      Box{flexDirection="column",flexShrink=1}
-                        Box{flexDirection="column"}
-                          Text: "mixed child"
-        Box{flexShrink=0}
-          Button{dimColor,label="⧉ copy",onPress=fn}
+      Box{flexDirection="column"}
+        Box{flexDirection="row"}
+          Box{flexShrink=0,width=2}
+            Text{color="#9e9e9e"}: "•"
+          Box{flexDirection="column",flexShrink=1}
+            Box{flexDirection="column"}
+              Text: "Top level item"
+              Box{flexDirection="column"}
+                Box{flexDirection="row"}
+                  Box{flexShrink=0,width=2}
+                    Text{color="#9e9e9e"}: "◦"
+                  Box{flexDirection="column",flexShrink=1}
+                    Box{flexDirection="column"}
+                      Text: "Nested item with code:"
+                      Box{flexDirection="column"}
+                        Box{flexDirection="row",justifyContent="space-between"}
+                          Text
+                            Text{bold,color="#56b4e9"}: "bash"
+                            Text{color="#9e9e9e"}: " · 2 lines"
+                          Button{dimColor,label="⧉ copy",onPress=fn}
+                        Box{flexDirection="column",paddingLeft=2}
+                          Text{color="#f2f2f2"}
+                            Text{bold,color="#56b4e9"}: "echo"
+                            " "
+                            Text{color="#009e73"}: "\"nested fence\""
+                          Text{color="#f2f2f2"}
+                            Text{bold,color="#56b4e9"}: "ls"
+                            " "
+                            Text{color="#9e9e9e"}: "-la"
+                Box{flexDirection="row"}
+                  Box{flexShrink=0,width=2}
+                    Text{color="#9e9e9e"}: "◦"
+                  Box{flexDirection="column",flexShrink=1}
+                    Box{flexDirection="column"}
+                      Text: "Another nested item"
+                      Box{flexDirection="column"}
+                        Box{flexDirection="row"}
+                          Box{flexShrink=0,width=3}
+                            Text{color="#9e9e9e"}: "1."
+                          Box{flexDirection="column",flexShrink=1}
+                            Box{flexDirection="column"}
+                              Text: "Ordered child one"
+                        Box{flexDirection="row"}
+                          Box{flexShrink=0,width=3}
+                            Text{color="#9e9e9e"}: "2."
+                          Box{flexDirection="column",flexShrink=1}
+                            Box{flexDirection="column"}
+                              Text: "Ordered child two"
+        Box{flexDirection="row"}
+          Box{flexShrink=0,width=2}
+            Text{color="#9e9e9e"}: "•"
+          Box{flexDirection="column",flexShrink=1}
+            Box{flexDirection="column"}
+              Text: "Second top item"
+      Box{flexDirection="column"}
+        Box{flexDirection="row"}
+          Box{flexShrink=0,width=3}
+            Text{color="#9e9e9e"}: "1."
+          Box{flexDirection="column",flexShrink=1}
+            Box{flexDirection="column"}
+              Text: "First"
+        Box{flexDirection="row"}
+          Box{flexShrink=0,width=3}
+            Text{color="#9e9e9e"}: "2."
+          Box{flexDirection="column",flexShrink=1}
+            Box{flexDirection="column"}
+              Text: "Second"
+              Box{flexDirection="column"}
+                Box{flexDirection="row"}
+                  Box{flexShrink=0,width=2}
+                    Text{color="#9e9e9e"}: "◦"
+                  Box{flexDirection="column",flexShrink=1}
+                    Box{flexDirection="column"}
+                      Text: "mixed child"
       Box{flexDirection="column"}
         Text
           Text{bold,color="#e69f00"}: "Tasks"
@@ -509,17 +508,307 @@ Box{flexDirection="row"}
           Text
             Text{bold,color="#56b4e9"}: "ts"
             Text{color="#9e9e9e"}: " · 1 line"
-          Button{dimColor,label="[ ⧉ copy ]",onPress=fn}
+          Button{dimColor,label="⧉ copy",onPress=fn}
         Box{flexDirection="column",paddingLeft=2}
-          Code{language="ts",source="export const answer = (n: number): number => n * 42"}
+          Text{color="#f2f2f2"}
+            Text{color="#56b4e9"}: "export"
+            " "
+            Text{color="#56b4e9"}: "const"
+            " answer "
+            Text{color="#9e9e9e"}: "="
+            " (n"
+            Text{color="#9e9e9e"}: ":"
+            " "
+            Text{color="#56b4e9"}: "number"
+            ")"
+            Text{color="#9e9e9e"}: ":"
+            " "
+            Text{color="#56b4e9"}: "number"
+            " "
+            Text{color="#9e9e9e"}: "=>"
+            " n "
+            Text{color="#9e9e9e"}: "*"
+            " "
+            Text{color="#f0e442"}: "42"
       Box{flexDirection="column"}
         Box{flexDirection="row",justifyContent="space-between"}
           Text
             Text{bold,color="#56b4e9"}: "ts"
             Text{color="#9e9e9e"}: " · 42 lines"
-          Button{dimColor,label="[ ⧉ copy ]",onPress=fn}
+          Button{dimColor,label="⧉ copy",onPress=fn}
         Box{flexDirection="column",paddingLeft=2}
-          Code{language="ts",source=#e0d8a2b8,startLine=1}
+          Text{color="#f2f2f2"}
+            Text{color="#9e9e9e"}: " 1 "
+            Text{color="#56b4e9"}: "function"
+            " "
+            Text{color="#e69f00"}: "long"
+            "() {"
+          Text{color="#f2f2f2"}
+            Text{color="#9e9e9e"}: " 2 "
+            "  "
+            Text{color="#56b4e9"}: "const"
+            " value1 "
+            Text{color="#9e9e9e"}: "="
+            " "
+            Text{color="#e69f00"}: "compute"
+            "("
+            Text{color="#f0e442"}: "1"
+            ") "
+            Text{color="#9e9e9e"}: "+"
+            " offset "
+            Text{color="#9e9e9e",italic}: "// line 1"
+          Text{color="#f2f2f2"}
+            Text{color="#9e9e9e"}: " 3 "
+            "  "
+            Text{color="#56b4e9"}: "const"
+            " value2 "
+            Text{color="#9e9e9e"}: "="
+            " "
+            Text{color="#e69f00"}: "compute"
+            "("
+            Text{color="#f0e442"}: "2"
+            ") "
+            Text{color="#9e9e9e"}: "+"
+            " offset "
+            Text{color="#9e9e9e",italic}: "// line 2"
+          Text{color="#f2f2f2"}
+            Text{color="#9e9e9e"}: " 4 "
+            "  "
+            Text{color="#56b4e9"}: "const"
+            " value3 "
+            Text{color="#9e9e9e"}: "="
+            " "
+            Text{color="#e69f00"}: "compute"
+            "("
+            Text{color="#f0e442"}: "3"
+            ") "
+            Text{color="#9e9e9e"}: "+"
+            " offset "
+            Text{color="#9e9e9e",italic}: "// line 3"
+          Text{color="#f2f2f2"}
+            Text{color="#9e9e9e"}: " 5 "
+            "  "
+            Text{color="#56b4e9"}: "const"
+            " value4 "
+            Text{color="#9e9e9e"}: "="
+            " "
+            Text{color="#e69f00"}: "compute"
+            "("
+            Text{color="#f0e442"}: "4"
+            ") "
+            Text{color="#9e9e9e"}: "+"
+            " offset "
+            Text{color="#9e9e9e",italic}: "// line 4"
+          Text{color="#f2f2f2"}
+            Text{color="#9e9e9e"}: " 6 "
+            "  "
+            Text{color="#56b4e9"}: "const"
+            " value5 "
+            Text{color="#9e9e9e"}: "="
+            " "
+            Text{color="#e69f00"}: "compute"
+            "("
+            Text{color="#f0e442"}: "5"
+            ") "
+            Text{color="#9e9e9e"}: "+"
+            " offset "
+            Text{color="#9e9e9e",italic}: "// line 5"
+          Text{color="#f2f2f2"}
+            Text{color="#9e9e9e"}: " 7 "
+            "  "
+            Text{color="#56b4e9"}: "const"
+            " value6 "
+            Text{color="#9e9e9e"}: "="
+            " "
+            Text{color="#e69f00"}: "compute"
+            "("
+            Text{color="#f0e442"}: "6"
+            ") "
+            Text{color="#9e9e9e"}: "+"
+            " offset "
+            Text{color="#9e9e9e",italic}: "// line 6"
+          Text{color="#f2f2f2"}
+            Text{color="#9e9e9e"}: " 8 "
+            "  "
+            Text{color="#56b4e9"}: "const"
+            " value7 "
+            Text{color="#9e9e9e"}: "="
+            " "
+            Text{color="#e69f00"}: "compute"
+            "("
+            Text{color="#f0e442"}: "7"
+            ") "
+            Text{color="#9e9e9e"}: "+"
+            " offset "
+            Text{color="#9e9e9e",italic}: "// line 7"
+          Text{color="#f2f2f2"}
+            Text{color="#9e9e9e"}: " 9 "
+            "  "
+            Text{color="#56b4e9"}: "const"
+            " value8 "
+            Text{color="#9e9e9e"}: "="
+            " "
+            Text{color="#e69f00"}: "compute"
+            "("
+            Text{color="#f0e442"}: "8"
+            ") "
+            Text{color="#9e9e9e"}: "+"
+            " offset "
+            Text{color="#9e9e9e",italic}: "// line 8"
+          Text{color="#f2f2f2"}
+            Text{color="#9e9e9e"}: "10 "
+            "  "
+            Text{color="#56b4e9"}: "const"
+            " value9 "
+            Text{color="#9e9e9e"}: "="
+            " "
+            Text{color="#e69f00"}: "compute"
+            "("
+            Text{color="#f0e442"}: "9"
+            ") "
+            Text{color="#9e9e9e"}: "+"
+            " offset "
+            Text{color="#9e9e9e",italic}: "// line 9"
+          Text{color="#f2f2f2"}
+            Text{color="#9e9e9e"}: "11 "
+            "  "
+            Text{color="#56b4e9"}: "const"
+            " value10 "
+            Text{color="#9e9e9e"}: "="
+            " "
+            Text{color="#e69f00"}: "compute"
+            "("
+            Text{color="#f0e442"}: "10"
+            ") "
+            Text{color="#9e9e9e"}: "+"
+            " offset "
+            Text{color="#9e9e9e",italic}: "// line 10"
+          Text{color="#f2f2f2"}
+            Text{color="#9e9e9e"}: "12 "
+            "  "
+            Text{color="#56b4e9"}: "const"
+            " value11 "
+            Text{color="#9e9e9e"}: "="
+            " "
+            Text{color="#e69f00"}: "compute"
+            "("
+            Text{color="#f0e442"}: "11"
+            ") "
+            Text{color="#9e9e9e"}: "+"
+            " offset "
+            Text{color="#9e9e9e",italic}: "// line 11"
+          Text{color="#f2f2f2"}
+            Text{color="#9e9e9e"}: "13 "
+            "  "
+            Text{color="#56b4e9"}: "const"
+            " value12 "
+            Text{color="#9e9e9e"}: "="
+            " "
+            Text{color="#e69f00"}: "compute"
+            "("
+            Text{color="#f0e442"}: "12"
+            ") "
+            Text{color="#9e9e9e"}: "+"
+            " offset "
+            Text{color="#9e9e9e",italic}: "// line 12"
+          Text{color="#f2f2f2"}
+            Text{color="#9e9e9e"}: "14 "
+            "  "
+            Text{color="#56b4e9"}: "const"
+            " value13 "
+            Text{color="#9e9e9e"}: "="
+            " "
+            Text{color="#e69f00"}: "compute"
+            "("
+            Text{color="#f0e442"}: "13"
+            ") "
+            Text{color="#9e9e9e"}: "+"
+            " offset "
+            Text{color="#9e9e9e",italic}: "// line 13"
+          Text{color="#f2f2f2"}
+            Text{color="#9e9e9e"}: "15 "
+            "  "
+            Text{color="#56b4e9"}: "const"
+            " value14 "
+            Text{color="#9e9e9e"}: "="
+            " "
+            Text{color="#e69f00"}: "compute"
+            "("
+            Text{color="#f0e442"}: "14"
+            ") "
+            Text{color="#9e9e9e"}: "+"
+            " offset "
+            Text{color="#9e9e9e",italic}: "// line 14"
+          Text{color="#f2f2f2"}
+            Text{color="#9e9e9e"}: "16 "
+            "  "
+            Text{color="#56b4e9"}: "const"
+            " value15 "
+            Text{color="#9e9e9e"}: "="
+            " "
+            Text{color="#e69f00"}: "compute"
+            "("
+            Text{color="#f0e442"}: "15"
+            ") "
+            Text{color="#9e9e9e"}: "+"
+            " offset "
+            Text{color="#9e9e9e",italic}: "// line 15"
+          Text{color="#f2f2f2"}
+            Text{color="#9e9e9e"}: "17 "
+            "  "
+            Text{color="#56b4e9"}: "const"
+            " value16 "
+            Text{color="#9e9e9e"}: "="
+            " "
+            Text{color="#e69f00"}: "compute"
+            "("
+            Text{color="#f0e442"}: "16"
+            ") "
+            Text{color="#9e9e9e"}: "+"
+            " offset "
+            Text{color="#9e9e9e",italic}: "// line 16"
+          Text{color="#f2f2f2"}
+            Text{color="#9e9e9e"}: "18 "
+            "  "
+            Text{color="#56b4e9"}: "const"
+            " value17 "
+            Text{color="#9e9e9e"}: "="
+            " "
+            Text{color="#e69f00"}: "compute"
+            "("
+            Text{color="#f0e442"}: "17"
+            ") "
+            Text{color="#9e9e9e"}: "+"
+            " offset "
+            Text{color="#9e9e9e",italic}: "// line 17"
+          Text{color="#f2f2f2"}
+            Text{color="#9e9e9e"}: "19 "
+            "  "
+            Text{color="#56b4e9"}: "const"
+            " value18 "
+            Text{color="#9e9e9e"}: "="
+            " "
+            Text{color="#e69f00"}: "compute"
+            "("
+            Text{color="#f0e442"}: "18"
+            ") "
+            Text{color="#9e9e9e"}: "+"
+            " offset "
+            Text{color="#9e9e9e",italic}: "// line 18"
+          Text{color="#f2f2f2"}
+            Text{color="#9e9e9e"}: "20 "
+            "  "
+            Text{color="#56b4e9"}: "const"
+            " value19 "
+            Text{color="#9e9e9e"}: "="
+            " "
+            Text{color="#e69f00"}: "compute"
+            "("
+            Text{color="#f0e442"}: "19"
+            ") "
+            Text{color="#9e9e9e"}: "+"
+            " offset "
+            Text{color="#9e9e9e",italic}: "// line 19"
         Box{paddingLeft=2}
           Button{dimColor,label="+22 more lines",onPress=fn}
       Box{flexDirection="column"}
@@ -527,9 +816,30 @@ Box{flexDirection="row"}
           Text
             Text{bold,color="#56b4e9"}: "json"
             Text{color="#9e9e9e"}: " · 1 line"
-          Button{dimColor,label="[ ⧉ copy ]",onPress=fn}
+          Button{dimColor,label="⧉ copy",onPress=fn}
         Box{flexDirection="column",paddingLeft=2}
-          Code{language="json",source="{\"name\": \"lumen\", \"tags\": [\"a\", \"b\"], \"nested\": {\"ok\": true}}"}
+          Text{color="#f2f2f2"}
+            "{"
+            Text{color="#56b4e9"}: "\"name\""
+            Text{color="#9e9e9e"}: ":"
+            " "
+            Text{color="#009e73"}: "\"lumen\""
+            ", "
+            Text{color="#56b4e9"}: "\"tags\""
+            Text{color="#9e9e9e"}: ":"
+            " ["
+            Text{color="#009e73"}: "\"a\""
+            ", "
+            Text{color="#009e73"}: "\"b\""
+            "], "
+            Text{color="#56b4e9"}: "\"nested\""
+            Text{color="#9e9e9e"}: ":"
+            " {"
+            Text{color="#56b4e9"}: "\"ok\""
+            Text{color="#9e9e9e"}: ":"
+            " "
+            Text{color="#56b4e9"}: "true"
+            "}}"
       Box{flexDirection="column"}
         Text
           Text{bold,color="#e69f00"}: "Diagrams"

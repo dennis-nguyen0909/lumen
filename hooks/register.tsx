@@ -277,6 +277,7 @@ export const register: Register = async (on, options) => {
     copyButtons: options.copyButtons !== false,
     mermaid: options.mermaid !== false,
     mermaidAscii: options.mermaidAscii === true,
+    codeHighlight: pick(options.codeHighlight, ['lumen', 'engine'] as const, 'lumen'),
   }
 
   lastPercent = 0

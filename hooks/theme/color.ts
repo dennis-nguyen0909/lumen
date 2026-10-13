@@ -165,3 +165,16 @@ export const ensureContrast = (fg: string, bg: string, min: number): string => {
   }
   return toHex(target)
 }
+
+export const mix = (a: string, b: string, t: number): string => {
+  const ra = parseColor(a)
+  const rb = parseColor(b)
+  if (!ra || !rb) return a
+  const w = Math.max(0, Math.min(1, t))
+  return toHex([ra[0] * w + rb[0] * (1 - w), ra[1] * w + rb[1] * (1 - w), ra[2] * w + rb[2] * (1 - w)])
+}
+
+export const bgTint = (fg: string, bg: string, t: number, depth: ColorDepth = 'truecolor'): string => {
+  const hex = mix(fg, bg, t)
+  return depth === '256' ? downsample(hex, '256') : hex
+}

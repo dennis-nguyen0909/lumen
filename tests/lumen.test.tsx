@@ -90,7 +90,7 @@ test('edit calls draw a diff card', async ($, on) => {
   const use = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'ToolUse', props: { tool_use_id: 't4', tool: 'Edit', input: { file_path: '/repo/src/a.ts', old_string: 'const a = 1\n', new_string: 'const a = 2\nconst b = 3\n' }, isRunning: false, isErrored: false, isInterrupted: false } })
   await use.unmount()
   const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'ToolResult', props: { tool_use_id: 't4', tool: 'Edit', output: { structuredPatch: [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 2, lines: ['-const a = 1', '+const a = 2', '+const b = 3'] }] }, isErrored: false } })
-  expect(await ui.find({ type: 'Code' })).toBeDefined()
+  expect((await ui.find({ type: 'Code' })) ?? (await ui.find({ type: 'Text', text: /const a = 2/ }))).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /\+2/ })).toBeDefined()
   await ui.unmount()
 })

@@ -97,9 +97,26 @@ Box{flexDirection="row"}
           Text
             Text{bold,color="#0969da"}: "ts"
             Text{color="#59636e"}: " · 1 line"
-          Button{dimColor,label="[ ⧉ copy ]",onPress=fn}
+          Button{dimColor,label="⧉ copy",onPress=fn}
         Box{flexDirection="column",paddingLeft=2}
-          Code{language="ts",source="export const greet = (name: string): string => `hello, ${name}`"}
+          Text{color="#1f2328"}
+            Text{color="#0969da"}: "export"
+            " "
+            Text{color="#0969da"}: "const"
+            " greet "
+            Text{color="#59636e"}: "="
+            " (name"
+            Text{color="#59636e"}: ":"
+            " "
+            Text{color="#0969da"}: "string"
+            ")"
+            Text{color="#59636e"}: ":"
+            " "
+            Text{color="#0969da"}: "string"
+            " "
+            Text{color="#59636e"}: "=>"
+            " "
+            Text{color="#1a7f37"}: "`hello, ${name}`"
       Box{flexDirection="column"}
         Text
           Text{bold,color="#0969da"}: "Tasks"

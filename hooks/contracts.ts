@@ -89,6 +89,7 @@ export type RenderStyle = {
   copyButtons: boolean
   mermaid: boolean
   mermaidAscii: boolean
+  codeHighlight: 'lumen' | 'engine'
 }
 
 export const DEFAULT_STYLE: RenderStyle = {
@@ -100,6 +101,7 @@ export const DEFAULT_STYLE: RenderStyle = {
   copyButtons: true,
   mermaid: true,
   mermaidAscii: false,
+  codeHighlight: 'lumen',
 }
 
 export const styleOf = (ctx: { style?: RenderStyle }): RenderStyle => ctx.style ?? DEFAULT_STYLE

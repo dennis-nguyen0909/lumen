@@ -23,7 +23,8 @@ const taskMarker = (style: ReturnType<typeof styleOf>['taskStyle'], done: boolea
 
 export const renderList = (node: Of<'list'>, ctx: RenderCtx, path: string, depth: number): RenderNode => {
   const draw = (c: RenderCtx): RenderNode => drawList(node, c, path, depth)
-  if (depth > 0) return draw(ctx)
+  const worthCopy = node.items.length >= 4 || node.items.some(item => item.checked !== null || item.children.some(b => b.type === 'code'))
+  if (depth > 0 || !worthCopy) return draw(ctx)
   return withCopyBeside(ctx, `${ctx.messageId}:list:${path}:copy`, listMarkdown(node), draw)
 }
 

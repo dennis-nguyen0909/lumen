@@ -258,6 +258,8 @@ Run `/lumen setup` any time to see what lumen detected.
 
 ## Troubleshooting / FAQ
 
+**Code or diff text is nearly invisible.** With `codeHighlight: engine`, code is colored by Claude Code's own `/config` theme; if that is Light on a dark terminal (or the reverse), text vanishes. Keep the default `codeHighlight: lumen`, which uses the lumen theme, or match Claude Code's theme to your terminal.
+
 **`/lumen` prints a short help table and some commands are missing.** An old version is still loaded. Update (see [Update](#update)), then `/exit` and `claude --continue`.
 
 **Slash commands fail in zsh.** `/plugin` and `/lumen` run inside Claude Code. In a shell use `claude plugin ...`.

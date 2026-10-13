@@ -21,7 +21,7 @@ Box{flexDirection="row"}
         Text{underline}: "link"
         ", a bare "
         Text{underline}
-          Link{href="https://example.org/path",label="https://example.org/path"}
+          Link{href="https://example.org/path"}
         ", numbers like 250ms and 99.9%, a path src/app/main.ts:12 and a footnote¹."
       Text
         "Inline math: "
@@ -33,81 +33,78 @@ Box{flexDirection="row"}
         Text
           Text{bold}: "Lists"
         Text: "━━━━━"
-      Box{alignItems="flex-start",columnGap=1,flexDirection="row"}
-        Box{flexDirection="column",flexShrink=1}
-          Box{flexDirection="column"}
-            Box{flexDirection="row"}
-              Box{flexShrink=0,width=2}
-                Text{dimColor}: "•"
-              Box{flexDirection="column",flexShrink=1}
-                Box{flexDirection="column"}
-                  Text: "Top level item"
-                  Box{flexDirection="column"}
-                    Box{flexDirection="row"}
-                      Box{flexShrink=0,width=2}
-                        Text{dimColor}: "◦"
-                      Box{flexDirection="column",flexShrink=1}
-                        Box{flexDirection="column"}
-                          Text: "Nested item with code:"
-                          Box{flexDirection="column"}
-                            Box{flexDirection="row",justifyContent="space-between"}
-                              Text
-                                Text{bold}: "bash"
-                                Text{dimColor}: " · 2 lines"
-                              Button{dimColor,label="[ ⧉ copy ]",onPress=fn}
-                            Box{flexDirection="column",paddingLeft=2}
-                              Code{language="bash",source="echo \"nested fence\"\nls -la"}
-                    Box{flexDirection="row"}
-                      Box{flexShrink=0,width=2}
-                        Text{dimColor}: "◦"
-                      Box{flexDirection="column",flexShrink=1}
-                        Box{flexDirection="column"}
-                          Text: "Another nested item"
-                          Box{flexDirection="column"}
-                            Box{flexDirection="row"}
-                              Box{flexShrink=0,width=3}
-                                Text{dimColor}: "1."
-                              Box{flexDirection="column",flexShrink=1}
-                                Box{flexDirection="column"}
-                                  Text: "Ordered child one"
-                            Box{flexDirection="row"}
-                              Box{flexShrink=0,width=3}
-                                Text{dimColor}: "2."
-                              Box{flexDirection="column",flexShrink=1}
-                                Box{flexDirection="column"}
-                                  Text: "Ordered child two"
-            Box{flexDirection="row"}
-              Box{flexShrink=0,width=2}
-                Text{dimColor}: "•"
-              Box{flexDirection="column",flexShrink=1}
-                Box{flexDirection="column"}
-                  Text: "Second top item"
-        Box{flexShrink=0}
-          Button{dimColor,label="⧉ copy",onPress=fn}
-      Box{alignItems="flex-start",columnGap=1,flexDirection="row"}
-        Box{flexDirection="column",flexShrink=1}
-          Box{flexDirection="column"}
-            Box{flexDirection="row"}
-              Box{flexShrink=0,width=3}
-                Text{dimColor}: "1."
-              Box{flexDirection="column",flexShrink=1}
-                Box{flexDirection="column"}
-                  Text: "First"
-            Box{flexDirection="row"}
-              Box{flexShrink=0,width=3}
-                Text{dimColor}: "2."
-              Box{flexDirection="column",flexShrink=1}
-                Box{flexDirection="column"}
-                  Text: "Second"
-                  Box{flexDirection="column"}
-                    Box{flexDirection="row"}
-                      Box{flexShrink=0,width=2}
-                        Text{dimColor}: "◦"
-                      Box{flexDirection="column",flexShrink=1}
-                        Box{flexDirection="column"}
-                          Text: "mixed child"
-        Box{flexShrink=0}
-          Button{dimColor,label="⧉ copy",onPress=fn}
+      Box{flexDirection="column"}
+        Box{flexDirection="row"}
+          Box{flexShrink=0,width=2}
+            Text{dimColor}: "•"
+          Box{flexDirection="column",flexShrink=1}
+            Box{flexDirection="column"}
+              Text: "Top level item"
+              Box{flexDirection="column"}
+                Box{flexDirection="row"}
+                  Box{flexShrink=0,width=2}
+                    Text{dimColor}: "◦"
+                  Box{flexDirection="column",flexShrink=1}
+                    Box{flexDirection="column"}
+                      Text: "Nested item with code:"
+                      Box{flexDirection="column"}
+                        Box{flexDirection="row",justifyContent="space-between"}
+                          Text
+                            Text{bold}: "bash"
+                            Text{dimColor}: " · 2 lines"
+                          Button{dimColor,label="⧉ copy",onPress=fn}
+                        Box{flexDirection="column",paddingLeft=2}
+                          Text
+                            Text{bold}: "echo"
+                            " \"nested fence\""
+                          Text
+                            Text{bold}: "ls"
+                            " -la"
+                Box{flexDirection="row"}
+                  Box{flexShrink=0,width=2}
+                    Text{dimColor}: "◦"
+                  Box{flexDirection="column",flexShrink=1}
+                    Box{flexDirection="column"}
+                      Text: "Another nested item"
+                      Box{flexDirection="column"}
+                        Box{flexDirection="row"}
+                          Box{flexShrink=0,width=3}
+                            Text{dimColor}: "1."
+                          Box{flexDirection="column",flexShrink=1}
+                            Box{flexDirection="column"}
+                              Text: "Ordered child one"
+                        Box{flexDirection="row"}
+                          Box{flexShrink=0,width=3}
+                            Text{dimColor}: "2."
+                          Box{flexDirection="column",flexShrink=1}
+                            Box{flexDirection="column"}
+                              Text: "Ordered child two"
+        Box{flexDirection="row"}
+          Box{flexShrink=0,width=2}
+            Text{dimColor}: "•"
+          Box{flexDirection="column",flexShrink=1}
+            Box{flexDirection="column"}
+              Text: "Second top item"
+      Box{flexDirection="column"}
+        Box{flexDirection="row"}
+          Box{flexShrink=0,width=3}
+            Text{dimColor}: "1."
+          Box{flexDirection="column",flexShrink=1}
+            Box{flexDirection="column"}
+              Text: "First"
+        Box{flexDirection="row"}
+          Box{flexShrink=0,width=3}
+            Text{dimColor}: "2."
+          Box{flexDirection="column",flexShrink=1}
+            Box{flexDirection="column"}
+              Text: "Second"
+              Box{flexDirection="column"}
+                Box{flexDirection="row"}
+                  Box{flexShrink=0,width=2}
+                    Text{dimColor}: "◦"
+                  Box{flexDirection="column",flexShrink=1}
+                    Box{flexDirection="column"}
+                      Text: "mixed child"
       Box{flexDirection="column"}
         Text
           Text{bold}: "Tasks"
@@ -423,17 +420,138 @@ Box{flexDirection="row"}
           Text
             Text{bold}: "ts"
             Text{dimColor}: " · 1 line"
-          Button{dimColor,label="[ ⧉ copy ]",onPress=fn}
+          Button{dimColor,label="⧉ copy",onPress=fn}
         Box{flexDirection="column",paddingLeft=2}
-          Code{language="ts",source="export const answer = (n: number): number => n * 42"}
+          Text
+            Text{bold}: "export"
+            " "
+            Text{bold}: "const"
+            " answer = (n: number): number => n * 42"
       Box{flexDirection="column"}
         Box{flexDirection="row",justifyContent="space-between"}
           Text
             Text{bold}: "ts"
             Text{dimColor}: " · 42 lines"
-          Button{dimColor,label="[ ⧉ copy ]",onPress=fn}
+          Button{dimColor,label="⧉ copy",onPress=fn}
         Box{flexDirection="column",paddingLeft=2}
-          Code{language="ts",source=#e0d8a2b8,startLine=1}
+          Text
+            Text{dimColor}: " 1 "
+            Text{bold}: "function"
+            " long() {"
+          Text
+            Text{dimColor}: " 2 "
+            "  "
+            Text{bold}: "const"
+            " value1 = compute(1) + offset "
+            Text{dimColor,italic}: "// line 1"
+          Text
+            Text{dimColor}: " 3 "
+            "  "
+            Text{bold}: "const"
+            " value2 = compute(2) + offset "
+            Text{dimColor,italic}: "// line 2"
+          Text
+            Text{dimColor}: " 4 "
+            "  "
+            Text{bold}: "const"
+            " value3 = compute(3) + offset "
+            Text{dimColor,italic}: "// line 3"
+          Text
+            Text{dimColor}: " 5 "
+            "  "
+            Text{bold}: "const"
+            " value4 = compute(4) + offset "
+            Text{dimColor,italic}: "// line 4"
+          Text
+            Text{dimColor}: " 6 "
+            "  "
+            Text{bold}: "const"
+            " value5 = compute(5) + offset "
+            Text{dimColor,italic}: "// line 5"
+          Text
+            Text{dimColor}: " 7 "
+            "  "
+            Text{bold}: "const"
+            " value6 = compute(6) + offset "
+            Text{dimColor,italic}: "// line 6"
+          Text
+            Text{dimColor}: " 8 "
+            "  "
+            Text{bold}: "const"
+            " value7 = compute(7) + offset "
+            Text{dimColor,italic}: "// line 7"
+          Text
+            Text{dimColor}: " 9 "
+            "  "
+            Text{bold}: "const"
+            " value8 = compute(8) + offset "
+            Text{dimColor,italic}: "// line 8"
+          Text
+            Text{dimColor}: "10 "
+            "  "
+            Text{bold}: "const"
+            " value9 = compute(9) + offset "
+            Text{dimColor,italic}: "// line 9"
+          Text
+            Text{dimColor}: "11 "
+            "  "
+            Text{bold}: "const"
+            " value10 = compute(10) + offset "
+            Text{dimColor,italic}: "// line 10"
+          Text
+            Text{dimColor}: "12 "
+            "  "
+            Text{bold}: "const"
+            " value11 = compute(11) + offset "
+            Text{dimColor,italic}: "// line 11"
+          Text
+            Text{dimColor}: "13 "
+            "  "
+            Text{bold}: "const"
+            " value12 = compute(12) + offset "
+            Text{dimColor,italic}: "// line 12"
+          Text
+            Text{dimColor}: "14 "
+            "  "
+            Text{bold}: "const"
+            " value13 = compute(13) + offset "
+            Text{dimColor,italic}: "// line 13"
+          Text
+            Text{dimColor}: "15 "
+            "  "
+            Text{bold}: "const"
+            " value14 = compute(14) + offset "
+            Text{dimColor,italic}: "// line 14"
+          Text
+            Text{dimColor}: "16 "
+            "  "
+            Text{bold}: "const"
+            " value15 = compute(15) + offset "
+            Text{dimColor,italic}: "// line 15"
+          Text
+            Text{dimColor}: "17 "
+            "  "
+            Text{bold}: "const"
+            " value16 = compute(16) + offset "
+            Text{dimColor,italic}: "// line 16"
+          Text
+            Text{dimColor}: "18 "
+            "  "
+            Text{bold}: "const"
+            " value17 = compute(17) + offset "
+            Text{dimColor,italic}: "// line 17"
+          Text
+            Text{dimColor}: "19 "
+            "  "
+            Text{bold}: "const"
+            " value18 = compute(18) + offset "
+            Text{dimColor,italic}: "// line 18"
+          Text
+            Text{dimColor}: "20 "
+            "  "
+            Text{bold}: "const"
+            " value19 = compute(19) + offset "
+            Text{dimColor,italic}: "// line 19"
         Box{paddingLeft=2}
           Button{dimColor,label="+22 more lines",onPress=fn}
       Box{flexDirection="column"}
@@ -441,9 +559,12 @@ Box{flexDirection="row"}
           Text
             Text{bold}: "json"
             Text{dimColor}: " · 1 line"
-          Button{dimColor,label="[ ⧉ copy ]",onPress=fn}
+          Button{dimColor,label="⧉ copy",onPress=fn}
         Box{flexDirection="column",paddingLeft=2}
-          Code{language="json",source="{\"name\": \"lumen\", \"tags\": [\"a\", \"b\"], \"nested\": {\"ok\": true}}"}
+          Text
+            "{\"name\": \"lumen\", \"tags\": [\"a\", \"b\"], \"nested\": {\"ok\": "
+            Text{bold}: "true"
+            "}}"
       Box{flexDirection="column"}
         Text
           Text{bold}: "Diagrams"

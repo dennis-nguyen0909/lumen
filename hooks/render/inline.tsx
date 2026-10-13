@@ -190,7 +190,7 @@ export const segNodes = (segs: readonly Seg[], ctx: RenderCtx): RenderNode[] => 
     if (s.href) {
       out.push(
         <Text {...props}>
-          <Link href={s.href} label={s.t} />
+          {s.t.trim() === s.href ? <Link href={s.href} /> : <Link href={s.href} label={s.t} />}
         </Text>,
       )
     } else if (styled) {

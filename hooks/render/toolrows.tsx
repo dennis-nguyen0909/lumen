@@ -1,13 +1,18 @@
 import type { RenderNode } from 'claude-code'
+import { styleOf } from '../contracts'
 import type { RenderCtx } from '../contracts'
 import { diffStats, unifiedDiff } from '../dev/diff'
 import type { Failure } from '../dev/failure'
 import { shortPath } from '../dev/places'
 import type { Places } from '../dev/places'
 import { quietPreview, shellStreams } from '../dev/toolSummary'
+import { addRows, diffRows, parseDiff } from './codeView'
+import { langOfPath } from './highlight'
 import { borderProps, mutedProps, tint } from './style'
 
 export type ToolStyle = 'chat' | 'tree-dim' | 'tree-bold' | 'classic'
+
+const own = (ctx: RenderCtx): boolean => styleOf(ctx).codeHighlight === 'lumen'
 
 export const DIFF_FOLD_LINES = 20
 export const DIFF_MAX_LINES = 400
@@ -42,7 +47,13 @@ export const editDiffCard = (path: string, oldText: string, newText: string, ctx
   return (
     <Box flexDirection="column" borderStyle="round" paddingX={1} {...borderProps(ctx, t.border)}>
       {header(path, right, ctx)}
-      {source === '' ? <Text {...mutedProps(ctx)}>No changes</Text> : <Code source={source} format="diff" path={path} />}
+      {source === '' ? (
+        <Text {...mutedProps(ctx)}>No changes</Text>
+      ) : own(ctx) ? (
+        <Box flexDirection="column">{diffRows(parseDiff(source.split('\n')), langOfPath(path), ctx)}</Box>
+      ) : (
+        <Code source={source} format="diff" path={path} />
+      )}
     </Box>
   )
 }
@@ -62,7 +73,11 @@ export const writeCard = (path: string, content: string, ctx: RenderCtx): Render
   return (
     <Box flexDirection="column" borderStyle="round" paddingX={1} {...borderProps(ctx, t.border)}>
       {header(path, right, ctx)}
-      <Code source={shown.join('\n')} path={path} startLine={1} />
+      {own(ctx) ? (
+        <Box flexDirection="column">{diffRows(addRows(shown), langOfPath(path), ctx)}</Box>
+      ) : (
+        <Code source={shown.join('\n')} path={path} startLine={1} />
+      )}
       {more > 0 ? <Text {...mutedProps(ctx)}>+{more} more lines</Text> : null}
     </Box>
   )
@@ -245,7 +260,11 @@ export const resultDiffCard = (
           {stat(removed, '−', t.danger)}
         </Text>
       </Box>
-      <Code source={shown.map(e => e.text).join('\n')} format="diff" path={path} />
+      {own(ctx) ? (
+        <Box flexDirection="column">{diffRows(parseDiff(shown.map(e => e.text)), langOfPath(path), ctx)}</Box>
+      ) : (
+        <Code source={shown.map(e => e.text).join('\n')} format="diff" path={path} />
+      )}
       {expanded && hidden > 0 ? <Text {...mutedProps(ctx)}>{`… ${hidden} more lines`}</Text> : null}
       {foldable && !expanded ? <Button key={`${ctx.messageId}:diff`} dimColor label={`+${hidden} more lines`} onPress={onToggle} /> : null}
       {foldable && expanded ? <Button key={`${ctx.messageId}:diff`} dimColor label="show less" onPress={onToggle} /> : null}

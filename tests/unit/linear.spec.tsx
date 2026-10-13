@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import type { Block } from '../../hooks/contracts'
+import { DEFAULT_STYLE } from '../../hooks/contracts'
 import { editDiffCard, quietRow, writeCard } from '../../hooks/render/toolrows'
 import { linearText, renderLinear } from '../../hooks/render/linear'
 import { findAll, makeCtx, ofType, para, t, text, textOf, type TNode } from './harness'
+
+const engine = { style: { ...DEFAULT_STYLE, codeHighlight: 'engine' as const } }
 
 const doc: Block[] = [
   { type: 'heading', depth: 2, children: [t('Status')] },
@@ -64,7 +67,7 @@ describe('linearText', () => {
 
 describe('toolrows', () => {
   test('editDiffCard', () => {
-    const tree = editDiffCard('src/a.ts', 'a\nb\nc', 'a\nx\nc\nd', makeCtx()) as unknown as TNode
+    const tree = editDiffCard('src/a.ts', 'a\nb\nc', 'a\nx\nc\nd', makeCtx(engine)) as unknown as TNode
     const code = ofType(tree, 'Code')[0]!
     expect(code.props.format).toBe('diff')
     expect(code.props.path).toBe('src/a.ts')
@@ -76,7 +79,7 @@ describe('toolrows', () => {
   })
   test('writeCard', () => {
     const content = Array.from({ length: 55 }, (_, i) => `l${i}`).join('\n')
-    const tree = writeCard('a.ts', content, makeCtx()) as unknown as TNode
+    const tree = writeCard('a.ts', content, makeCtx(engine)) as unknown as TNode
     const code = ofType(tree, 'Code')[0]!
     expect(code.props.startLine).toBe(1)
     expect(String(code.props.source).split('\n').length).toBe(40)

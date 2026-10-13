@@ -82,9 +82,13 @@ Box{flexDirection="row"}
           Text
             Text{bold}: "ts"
             Text{dimColor}: " · 1 line"
-          Button{dimColor,label="[ ⧉ copy ]",onPress=fn}
+          Button{dimColor,label="⧉ copy",onPress=fn}
         Box{flexDirection="column",paddingLeft=2}
-          Code{language="ts",source="export const greet = (name: string): string => `hello, ${name}`"}
+          Text
+            Text{bold}: "export"
+            " "
+            Text{bold}: "const"
+            " greet = (name: string): string => `hello, ${name}`"
       Box{flexDirection="column"}
         Text
           Text{bold}: "Tasks"
