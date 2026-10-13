@@ -197,7 +197,8 @@ export type OutlineFile = { file: string; added: number; removed: number }
 
 export const paneFrame = (ctx: RenderCtx, children: RenderNode[]): RenderNode => {
   const { Box } = ctx.el
-  const bg = ctx.theme.isMono ? {} : { backgroundColor: ctx.theme.tokens.background }
+  const depth = (ctx.theme as { depth?: string }).depth
+  const bg = ctx.theme.isMono || (depth !== undefined && depth !== 'truecolor') ? {} : { backgroundColor: ctx.theme.tokens.background }
   return (
     <Box flexDirection="column" flexGrow={1} paddingX={1} {...bg}>
       {children}

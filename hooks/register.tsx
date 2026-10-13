@@ -841,7 +841,10 @@ export const register: Register = async (on, options) => {
       copyTurn: index => void copy($, (codeByTurn.get(index) ?? []).join('\n\n'), e.surface),
       copyFile: file => void copy($, file, e.surface),
     }, room), ctx)
-  }).catch(($, e, next) => next(e))
+  }).catch(($, e, next) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text color="red">lumen pane error ({next.error.kind}): {(next.error.message ?? 'no message').slice(0, 300)}</Text>
+  })
 
   on('ui.render', { component: 'Pane', requestId: SEARCH }, async ($, e) => {
     const query = await read($, searchQuery)
@@ -856,7 +859,10 @@ export const register: Register = async (on, options) => {
       onBookmark: hit => void $.clock.now().then(now => update($, bookmarks, list => toggleBookmark(list, hit, now))),
       onRemoveBookmark: id => void update($, bookmarks, list => removeBookmark(list, id)),
     }, room)]), ctx)
-  }).catch(($, e, next) => next(e))
+  }).catch(($, e, next) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text color="red">lumen pane error ({next.error.kind}): {(next.error.message ?? 'no message').slice(0, 300)}</Text>
+  })
 
   on('ui.render', { component: 'Pane', requestId: AGENTS }, async ($, e) => {
     const runs = await readRuns($)
@@ -868,7 +874,10 @@ export const register: Register = async (on, options) => {
         void copy($, run?.report ?? run?.summary ?? run?.description ?? '', e.surface)
       },
     }, room, await $.clock.now()), ctx)
-  }).catch(($, e, next) => next(e))
+  }).catch(($, e, next) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text color="red">lumen pane error ({next.error.kind}): {(next.error.message ?? 'no message').slice(0, 300)}</Text>
+  })
 
   on('ui.render', { component: 'Spinner' }, async ($, e, next) => {
     if (isLinear || turnStats.startedAt === 0) return next(e)
