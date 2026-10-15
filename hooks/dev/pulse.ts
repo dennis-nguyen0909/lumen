@@ -1,6 +1,6 @@
 import { BLOCKS, toBase64 } from './usage'
 
-export const PULSE_VERSION = '0.4.5'
+export const PULSE_VERSION = '0.4.6'
 export const HELPER_VERSION = '1'
 export const PULSE_BANDS = 64
 export const SHOW_HOLD_MS = 2000
@@ -189,6 +189,17 @@ const hexToRgb = (hex: string): [number, number, number] | null => {
   if (!m) return null
   const n = parseInt(m[1]!, 16)
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+
+export const musicPalette = (series: readonly string[], fallback: readonly string[]): string[] => {
+  const vivid = series.filter(hex => {
+    const c = hexToRgb(hex)
+    if (!c) return false
+    const max = Math.max(...c)
+    const min = Math.min(...c)
+    return max > 0 && (max - min) / max >= 0.25
+  })
+  return vivid.length >= 2 ? vivid.slice(0, 6) : [...fallback]
 }
 
 export const gradientColors = (stops: readonly string[], n: number): number[] => {

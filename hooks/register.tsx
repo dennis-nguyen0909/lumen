@@ -20,7 +20,7 @@ import { clockSuffix, promptBubble } from './render/prompt'
 import type { PromptStyle } from './render/prompt'
 import { onAgentResult, onSpawn, onSpawned, onTaskNotification, onToolCall, summarize as summarizeAgents } from './dev/agents'
 import type { AgentRun } from './dev/agents'
-import { PGREP_PATTERN, PULSE_BANDS, barLevels, browserTabsScript, nowPlayingScript, parseBrowserTabs, parseNowPlaying, parsePulseLine, pulseBin, pulseCells, pulseDir, pulseStatus, runningBrowsers, shapeLevels, runningPlayers, spectrumColumns, splitLines, stepGate, trackLabel } from './dev/pulse'
+import { PGREP_PATTERN, PULSE_BANDS, barLevels, musicPalette, browserTabsScript, nowPlayingScript, parseBrowserTabs, parseNowPlaying, parsePulseLine, pulseBin, pulseCells, pulseDir, pulseStatus, runningBrowsers, shapeLevels, runningPlayers, spectrumColumns, splitLines, stepGate, trackLabel } from './dev/pulse'
 import type { NowPlaying, PulseGate, PulseMode, PulseView, WebTrack } from './dev/pulse'
 import { pulseRow } from './render/pulse'
 import { agentCard, agentsChip, agentsPane, taskNotificationRow } from './render/agents'
@@ -256,7 +256,7 @@ const pulseActiveMode = (): PulseMode => (pulsePaused ? 'off' : pulseMode)
 const pulsePalette = (): string[] | null => {
   if (theme.isMono) return null
   const raw = (PRESETS[theme.name] ?? theme).tokens
-  return [raw.accent, raw.info, raw.tip]
+  return musicPalette(raw.series ?? [], [raw.accent, raw.info, raw.tip])
 }
 
 async function queryNowPlaying($: EngineInterface): Promise<{ playing: NowPlaying | null; candidate: WebTrack | null }> {

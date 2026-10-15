@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { BROWSERS, barLevels, HELPER_HOLD_MS, HELPER_VERSION, PGREP_PATTERN, PULSE_VERSION, SHOW_HOLD_MS, browserTabsScript, cleanTitle, clipText, gradientColors, parseBrowserTabs, runningBrowsers, nowPlayingScript, parseNowPlaying, parsePulseLine, pulseBin, pulseCells, pulseStatus, resample, runningPlayers, spectrumColumns, splitLines, stepGate, textSpectrum, trackLabel, trackTime, type PulseGate } from '../../hooks/dev/pulse'
+import { BROWSERS, barLevels, musicPalette, HELPER_HOLD_MS, HELPER_VERSION, PGREP_PATTERN, PULSE_VERSION, SHOW_HOLD_MS, browserTabsScript, cleanTitle, clipText, gradientColors, parseBrowserTabs, runningBrowsers, nowPlayingScript, parseNowPlaying, parsePulseLine, pulseBin, pulseCells, pulseStatus, resample, runningPlayers, spectrumColumns, splitLines, stepGate, textSpectrum, trackLabel, trackTime, type PulseGate } from '../../hooks/dev/pulse'
 import { band } from '../../hooks/render/devcards'
 import { findAll, makeCtx, monoTheme, textOf } from './harness'
 
@@ -118,6 +118,10 @@ describe('cells', () => {
     expect([w[0], w[3]]).toEqual([0x20, 0x2588])
     expect([w[6], w[9]]).toEqual([0x2588, 0x2588])
     expect(w[1]).toBe(0x01000000)
+  })
+  test('music palette follows the theme series, dropping greys', () => {
+    expect(musicPalette(['#e69f00', '#56b4e9', '#009e73', '#f0e442', '#2184bc', '#d55e00', '#cc79a7', '#f2f2f2'], ['#000000'])).toEqual(['#e69f00', '#56b4e9', '#009e73', '#f0e442', '#2184bc', '#d55e00'])
+    expect(musicPalette(['#ffffff', '#cccccc', '#999999'], ['#56b4e9', '#009e73'])).toEqual(['#56b4e9', '#009e73'])
   })
   test('gradient, resample, text', () => {
     expect(gradientColors(['#000000', '#ffffff'], 3)).toEqual([0x000000, 0x808080, 0xffffff])

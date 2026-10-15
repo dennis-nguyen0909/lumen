@@ -210,7 +210,7 @@ Without the helper you still get `♪ title — artist` with a hint, and no fake
 | Option | Values | What it does |
 | --- | --- | --- |
 | `music` | `off` / `auto` / `always` | auto (default): show while Spotify or Music plays, or while a YouTube tab is open and the audio tap hears sound. always: keep the audio tap running and show whenever system audio is loud (YouTube and so on). |
-| `musicHeight` | `1` `2` `3` `4` `6` | Rows of the full-width spectrum (default 3). |
+| `musicHeight` | `1` `2` `3` `4` `6` | Bar colors follow the theme's chart palette and switch with `/lumen <theme>`. Rows of the full-width spectrum (default 3). |
 
 Commands: `/lumen music` (status: helper, player, last error), `/lumen music setup`, `/lumen music off` and `/lumen music on` (for this session). `/lumen pulse` still works as an old alias.
 
