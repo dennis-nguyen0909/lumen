@@ -292,7 +292,7 @@ export const themePicker = (themes: readonly { name: string; theme: import('../c
   const options = [...themes.map(({ name, theme }) => ({ value: name, label: `${name.padEnd(width, ' ')}${theme.isMono ? 'mono' : theme.isDark ? 'dark' : 'light'}${name === 'okabe-ito' || name === 'high-contrast' ? ' · colorblind-safe' : ''}` })), { value: 'random', label: `${'random'.padEnd(width, ' ')}a dark theme each launch` }]
   return (
     <Box flexDirection="column">
-      <Text bold>Pick a theme <Text {...mutedProps(ctx)}>· ↑↓ move · Enter apply · Esc close</Text></Text>
+      <Text bold>Pick a theme <Text bold={false}>· ↑↓ move · Enter apply · Esc close</Text></Text>
       <Select key="lumen-theme" label="theme " options={options} value={current} autoFocus onSelect={value => onPick(value)} />
       <Text> </Text>
       {themeGallery(themes, current, ctx)}
@@ -312,13 +312,13 @@ export const themeGallery = (themes: readonly { name: string; theme: import('../
         const mark = name === current ? '✓ ' : '  '
         return (
           <Box flexDirection="row">
-            <Text bold={name === current} {...(theme.isMono ? {} : { color: k.heading })}>{(mark + name).padEnd(width + 2, ' ')}</Text>
-            {theme.isMono ? <Text dimColor>bold and dim only</Text> : <Text>{swatches.map(c => <Text color={c}>■ </Text>)}</Text>}
-            <Text {...mutedProps(ctx)}>{theme.isMono ? '' : theme.isDark ? ' dark' : ' light'}{name === 'okabe-ito' || name === 'high-contrast' ? ' · colorblind-safe' : ''}</Text>
+            <Text bold={name === current}>{(mark + name).padEnd(width + 2, ' ')}</Text>
+            {theme.isMono ? <Text>bold and dim only</Text> : <Text>{swatches.map(c => <Text color={c}>■ </Text>)}</Text>}
+            <Text>{theme.isMono ? '' : theme.isDark ? ' dark' : ' light'}{name === 'okabe-ito' || name === 'high-contrast' ? ' · colorblind-safe' : ''}</Text>
           </Box>
         )
       })}
-      <Text {...mutedProps(ctx)}>switch with /lumen theme {'<name>'}</Text>
+      <Text>switch with /lumen theme {'<name>'}</Text>
     </Box>
   )
 }
