@@ -11,7 +11,7 @@ A richer Claude Code renderer and developer cockpit: themed markdown, diagrams a
 - Claude Code's default output is plain text. lumen parses replies with a real GFM parser and draws tables, alerts, task lists, code blocks with copy buttons, diagrams and pixel charts.
 - A cockpit above the prompt shows context size, cost, 5-hour and weekly limits, git state and lines edited, so you stop guessing how much budget is left.
 - Developer cards turn noisy tool output into something scannable: test results, stack traces, HTTP responses, diffs, danger warnings and a one-line turn summary.
-- 18 themes, including colorblind-safe palettes, a screen-reader mode and `NO_COLOR` support.
+- 20 themes, including colorblind-safe palettes, a screen-reader mode and `NO_COLOR` support.
 - No runtime dependencies. Libraries are vendored into `hooks/vendor`.
 
 ## Install
@@ -152,7 +152,7 @@ Above the prompt: context meter and size, cost, 5-hour and weekly limits with re
 
 | Dark | Light | Other |
 | --- | --- | --- |
-| `catppuccin-mocha` (default), `tokyo-night`, `dracula`, `nord`, `gruvbox-dark`, `github-dark`, `rose-pine`, `everforest`, `one-dark`, `solarized-dark` | `catppuccin-latte`, `github-light`, `gruvbox-light`, `rose-pine-dawn`, `solarized-light` | `okabe-ito` and `high-contrast` (colorblind-safe, dark), `mono` (bold and dim only), `random` |
+| `catppuccin-mocha` (default), `tokyo-night`, `dracula`, `nord`, `gruvbox-dark`, `github-dark`, `rose-pine`, `everforest`, `one-dark`, `solarized-dark`, `optidev`, `optisigns` | `catppuccin-latte`, `github-light`, `gruvbox-light`, `rose-pine-dawn`, `solarized-light` | `okabe-ito` and `high-contrast` (colorblind-safe, dark), `mono` (bold and dim only), `random` |
 
 ![Theme gallery and the same reply in six themes](docs/screenshots/themes.png)
 
@@ -222,7 +222,7 @@ Options (from `.claude-plugin/plugin.json`):
 | Option | Values | Default | What it does |
 | --- | --- | --- | --- |
 | `enabled` | `true` / `false` | `true` | Draw replies with lumen. Off falls back to Claude Code's own renderer. |
-| `theme` | `catppuccin-mocha` / `catppuccin-latte` / `tokyo-night` / `dracula` / `nord` / `gruvbox-dark` / `gruvbox-light` / `github-dark` / `github-light` / `rose-pine` / `rose-pine-dawn` / `everforest` / `one-dark` / `solarized-dark` / `solarized-light` / `okabe-ito` / `high-contrast` / `mono` / `random` | `catppuccin-mocha` | Color palette (18). okabe-ito and high-contrast are colorblind-safe; random picks a dark palette each time lumen loads. |
+| `theme` | `catppuccin-mocha` / `catppuccin-latte` / `tokyo-night` / `dracula` / `nord` / `gruvbox-dark` / `gruvbox-light` / `github-dark` / `github-light` / `rose-pine` / `rose-pine-dawn` / `everforest` / `one-dark` / `solarized-dark` / `solarized-light` / `optidev` / `optisigns` / `okabe-ito` / `high-contrast` / `mono` / `random` | `catppuccin-mocha` | Color palette (20). okabe-ito and high-contrast are colorblind-safe; random picks a dark palette each time lumen loads. |
 | `band` | `true` / `false` | `true` | Show context, cost, rate limits and git status above the prompt. |
 | `diagramHints` | `true` / `false` | `true` | Tell the model (about 150 tokens per prompt) that tables, alerts, mermaid diagrams and charts render here. |
 | `graphics` | `auto` / `text` | `auto` | auto: bar/line/pie charts draw as pixel graphics where the surface can (terminal Raster, desktop SVG). text: always text art. |

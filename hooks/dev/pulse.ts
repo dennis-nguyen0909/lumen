@@ -1,6 +1,6 @@
 import { BLOCKS, toBase64 } from './usage'
 
-export const PULSE_VERSION = '0.4.11'
+export const PULSE_VERSION = '0.4.12'
 export const HELPER_VERSION = '1'
 export const PULSE_BANDS = 64
 export const SHOW_HOLD_MS = 2000

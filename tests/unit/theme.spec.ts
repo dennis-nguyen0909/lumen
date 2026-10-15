@@ -11,7 +11,7 @@ const READABLE: (keyof ThemeTokens)[] = ['text', 'heading', 'tableHeader', 'link
 const NAMES = [
   'catppuccin-mocha', 'catppuccin-latte', 'tokyo-night', 'dracula', 'nord', 'gruvbox-dark',
   'github-dark', 'github-light', 'okabe-ito', 'high-contrast', 'mono',
-  'gruvbox-light', 'rose-pine', 'rose-pine-dawn', 'everforest', 'one-dark', 'solarized-dark', 'solarized-light',
+  'gruvbox-light', 'rose-pine', 'rose-pine-dawn', 'everforest', 'one-dark', 'solarized-dark', 'solarized-light', 'optidev', 'optisigns',
 ]
 const nonMono = Object.values(PRESETS).filter(t => !t.isMono)
 
@@ -140,8 +140,8 @@ describe('resolveTheme', () => {
 describe('random theme and overrides', () => {
   const env = { COLORTERM: 'truecolor' }
 
-  test('18 presets, dark list excludes light and mono', () => {
-    expect(Object.keys(PRESETS).length).toBe(18)
+  test('20 presets, dark list excludes light and mono', () => {
+    expect(Object.keys(PRESETS).length).toBe(20)
     for (const name of DARK_PRESETS) {
       expect(PRESETS[name]!.isDark).toBe(true)
       expect(PRESETS[name]!.isMono).toBe(false)

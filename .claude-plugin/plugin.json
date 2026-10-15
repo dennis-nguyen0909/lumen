@@ -1,6 +1,6 @@
 {
   "name": "lumen",
-  "version": "0.4.11",
+  "version": "0.4.12",
   "description": "A richer Claude Code renderer and developer cockpit: themed markdown, diagrams and charts, usage band, outline pane and dev cards.",
   "author": {
     "name": "Duy Nguyen"
@@ -26,7 +26,7 @@
     "theme": {
       "type": "string",
       "title": "Theme",
-      "description": "Color palette (18). okabe-ito and high-contrast are colorblind-safe; random picks a dark palette each time lumen loads.",
+      "description": "Color palette (20). okabe-ito and high-contrast are colorblind-safe; random picks a dark palette each time lumen loads.",
       "default": "catppuccin-mocha",
       "options": [
         "catppuccin-mocha",
@@ -44,6 +44,8 @@
         "one-dark",
         "solarized-dark",
         "solarized-light",
+        "optidev",
+        "optisigns",
         "okabe-ito",
         "high-contrast",
         "mono",
