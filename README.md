@@ -210,7 +210,7 @@ Without the helper you still get `♪ title — artist` with a hint, and no fake
 | Option | Values | What it does |
 | --- | --- | --- |
 | `pulse` | `off` / `auto` / `always` | auto (default): show while Spotify or Music plays, or while a YouTube tab is open and the audio tap hears sound. always: keep the audio tap running and show whenever system audio is loud (YouTube and so on). |
-| `pulseHeight` | `1` / `2` | Rows of the spectrum. |
+| `pulseHeight` | `1` `2` `3` `4` `6` | Rows of the full-width spectrum (default 3). |
 
 Commands: `/lumen pulse` (status: helper, player, last error), `/lumen pulse setup`, `/lumen pulse off` and `/lumen pulse on` (pause or resume for this session).
 
@@ -230,7 +230,7 @@ Options (from `.claude-plugin/plugin.json`):
 | `toolOutput` | `full` / `quiet` | `full` | full: Claude Code's own tool output plus lumen cards. quiet: calls that only read (Read, Grep, Glob, read-only shell) draw one summary line; edits show a diff card; errors always show. |
 | `agents` | `true` / `false` | `true` | Agent cards, the agents chip in the band, agent stats in the spinner and the /lumen agents pane. Off leaves Claude Code's own agent rows. |
 | `pulse` | `off` / `auto` / `always` | `auto` | Live music spectrum row in the band; see Music pulse. |
-| `pulseHeight` | `1` / `2` | `1` | Rows of the pulse spectrum. |
+| `pulseHeight` | `1` `2` `3` `4` `6` | `3` | Rows of the pulse spectrum (it spans the full width). |
 | `diffCards` | `true` / `false` | `true` | Draw Edit and Write calls as a diff card with +/- stats. |
 | `linear` | `true` / `false` | `false` | Linear plain text: no boxes, borders or colors; tables and lists read out row by row. |
 | `toolRows` | `true` / `false` | `true` | Draw each tool call and each collapsed group as one quiet line with a status dot (Used 3 claude-in-chrome computers · 1 failed ●). |

@@ -1,8 +1,8 @@
 import { BLOCKS, toBase64 } from './usage'
 
-export const PULSE_VERSION = '0.4.2'
+export const PULSE_VERSION = '0.4.3'
 export const HELPER_VERSION = '1'
-export const PULSE_BANDS = 24
+export const PULSE_BANDS = 64
 export const SHOW_HOLD_MS = 2000
 export const HELPER_HOLD_MS = 5000
 export const ENERGY_THRESHOLD = 0.04
@@ -155,6 +155,14 @@ export const splitLines = (buffer: string, chunk: string): { lines: string[]; re
 export const resample = (levels: readonly number[], n: number): number[] => {
   if (n <= 0) return []
   if (levels.length === 0) return new Array<number>(n).fill(0)
+  if (n >= levels.length) {
+    return Array.from({ length: n }, (_, i) => {
+      const pos = n <= 1 ? 0 : (i / (n - 1)) * (levels.length - 1)
+      const a = levels[Math.floor(pos)] ?? 0
+      const b = levels[Math.min(levels.length - 1, Math.floor(pos) + 1)] ?? a
+      return a + (b - a) * (pos - Math.floor(pos))
+    })
+  }
   return Array.from({ length: n }, (_, i) => {
     const from = Math.floor((i * levels.length) / n)
     const to = Math.max(from + 1, Math.floor(((i + 1) * levels.length) / n))
@@ -162,6 +170,18 @@ export const resample = (levels: readonly number[], n: number): number[] => {
     for (let j = from; j < to; j++) sum += levels[j] ?? 0
     return sum / (to - from)
   })
+}
+
+export const shapeLevels = (levels: readonly number[]): number[] => levels.map(v => Math.pow(Math.max(0, Math.min(1, v)), 1.8))
+
+export const BAR_WIDTH = 2
+export const BAR_GAP = 1
+
+export const barLevels = (levels: readonly number[], columns: number): number[] => {
+  const step = BAR_WIDTH + BAR_GAP
+  const bars = Math.max(1, Math.floor((columns + BAR_GAP) / step))
+  const values = resample(levels, bars)
+  return Array.from({ length: columns }, (_, x) => (x % step < BAR_WIDTH && Math.floor(x / step) < bars ? values[Math.floor(x / step)]! : -1))
 }
 
 const hexToRgb = (hex: string): [number, number, number] | null => {
@@ -193,7 +213,7 @@ export const pulseCells = (levels: readonly number[], rows: number, palette: rea
     for (let y = 0; y < rows; y++) {
       const level = Math.max(0, Math.min(8, eighths - (rows - 1 - y) * 8))
       const i = (y * columns + x) * 3
-      words[i] = level === 0 ? 0x20 : BLOCKS[level - 1]!.codePointAt(0)!
+      words[i] = (levels[x] ?? 0) < 0 || level === 0 ? 0x20 : BLOCKS[level - 1]!.codePointAt(0)!
       words[i + 1] = colors[x]!
       words[i + 2] = 0x01000000
     }
@@ -202,9 +222,9 @@ export const pulseCells = (levels: readonly number[], rows: number, palette: rea
 }
 
 export const textSpectrum = (levels: readonly number[]): string =>
-  levels.map(v => BLOCKS[Math.max(0, Math.min(7, Math.ceil(Math.max(0, Math.min(1, v)) * 8) - 1))] ?? ' ').join('')
+  levels.map(v => v < 0 ? ' ' : BLOCKS[Math.max(0, Math.min(7, Math.ceil(Math.max(0, Math.min(1, v)) * 8) - 1))] ?? ' ').join('')
 
-export const spectrumColumns = (width: number): number => (width >= 100 ? 24 : width >= 72 ? 16 : width >= 56 ? 10 : 0)
+export const spectrumColumns = (width: number): number => (width >= 24 ? width - 1 : 0)
 
 export const trackLabel = (np: Pick<NowPlaying, 'name' | 'artist'>): string => (np.artist ? `${np.name} — ${np.artist}` : np.name)
 

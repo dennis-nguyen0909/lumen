@@ -1,6 +1,6 @@
 {
   "name": "lumen",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "A richer Claude Code renderer and developer cockpit: themed markdown, diagrams and charts, usage band, outline pane and dev cards.",
   "author": {
     "name": "Duy Nguyen"
@@ -76,11 +76,14 @@
     "pulseHeight": {
       "type": "string",
       "title": "Pulse height",
-      "description": "Rows of the pulse spectrum.",
-      "default": "1",
+      "description": "Rows of the pulse spectrum (it spans the full width).",
+      "default": "3",
       "options": [
         "1",
-        "2"
+        "2",
+        "3",
+        "4",
+        "6"
       ]
     },
     "diagramHints": {

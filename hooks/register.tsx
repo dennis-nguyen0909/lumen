@@ -20,7 +20,7 @@ import { clockSuffix, promptBubble } from './render/prompt'
 import type { PromptStyle } from './render/prompt'
 import { onAgentResult, onSpawn, onSpawned, onTaskNotification, onToolCall, summarize as summarizeAgents } from './dev/agents'
 import type { AgentRun } from './dev/agents'
-import { PGREP_PATTERN, PULSE_BANDS, browserTabsScript, nowPlayingScript, parseBrowserTabs, parseNowPlaying, parsePulseLine, pulseBin, pulseCells, pulseDir, pulseStatus, resample, runningBrowsers, runningPlayers, spectrumColumns, splitLines, stepGate, trackLabel } from './dev/pulse'
+import { PGREP_PATTERN, PULSE_BANDS, barLevels, browserTabsScript, nowPlayingScript, parseBrowserTabs, parseNowPlaying, parsePulseLine, pulseBin, pulseCells, pulseDir, pulseStatus, runningBrowsers, shapeLevels, runningPlayers, spectrumColumns, splitLines, stepGate, trackLabel } from './dev/pulse'
 import type { NowPlaying, PulseGate, PulseMode, PulseView, WebTrack } from './dev/pulse'
 import { agentCard, agentsChip, agentsPane, taskNotificationRow } from './render/agents'
 import { burnRate, costBurn, costRateText, burnChipData, pushSample } from './dev/burn'
@@ -123,7 +123,7 @@ let graphicsOn = true
 let places = { root: '', home: '' }
 let agentsOptionOff = false
 let pulseMode: PulseMode = 'auto'
-let pulseRows = 1
+let pulseRows = 3
 let pulsePaused = false
 const pulseLive = {
   playing: null as NowPlaying | null,
@@ -349,7 +349,7 @@ async function pulseFrame($: EngineInterface) {
     return
   }
   if (pulseLive.site === '' || pulseLive.columns === 0 || !pulseLive.running || pulseLive.levels.length === 0) return
-  const cells = pulseCells(resample(pulseLive.levels, pulseLive.columns), pulseRows, pulsePalette())
+  const cells = pulseCells(barLevels(shapeLevels(pulseLive.levels), pulseLive.columns), pulseRows, pulsePalette())
   await $.ui.blit({ requestId: pulseLive.site, key: 'pulse', cells, columns: pulseLive.columns, rows: pulseRows }).catch(() => undefined)
 }
 
@@ -411,7 +411,7 @@ async function pulseView($: EngineInterface, e: { requestId: string; surface: Re
     title: np ? trackLabel(np) : web ? (web.name ? `${trackLabel(web)} · ${web.source}` : web.source) : null,
     elapsed: np && np.duration > 0 ? Math.min(np.duration, elapsed) : elapsed,
     duration: np?.duration ?? 0,
-    levels: live ? resample(pulseLive.levels, columns) : null,
+    levels: live ? barLevels(shapeLevels(pulseLive.levels), columns) : null,
     rows: pulseRows,
     palette: pulsePalette(),
     raster: e.surface === 'terminal',
@@ -524,7 +524,7 @@ export const register: Register = async (on, options) => {
   graphicsOn = options.graphics !== 'text'
   agentsOptionOff = options.agents === false
   pulseMode = pick(options.pulse, ['off', 'auto', 'always'] as const, 'auto')
-  pulseRows = String(options.pulseHeight) === '2' ? 2 : 1
+  pulseRows = Math.max(1, Math.min(6, Number.parseInt(String(options.pulseHeight ?? '3'), 10) || 3))
   themeOverrides = overridesFromOptions(options as Record<string, unknown>)
   toolStyle = pick(options.toolStyle, ['chat', 'tree-dim', 'tree-bold', 'classic'] as const, 'chat')
   clockMode = pick(options.clock, ['off', '24h', '12h'] as const, 'off')

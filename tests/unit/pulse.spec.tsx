@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { BROWSERS, HELPER_HOLD_MS, HELPER_VERSION, PGREP_PATTERN, PULSE_VERSION, SHOW_HOLD_MS, browserTabsScript, cleanTitle, clipText, gradientColors, parseBrowserTabs, runningBrowsers, nowPlayingScript, parseNowPlaying, parsePulseLine, pulseBin, pulseCells, pulseStatus, resample, runningPlayers, spectrumColumns, splitLines, stepGate, textSpectrum, trackLabel, trackTime, type PulseGate } from '../../hooks/dev/pulse'
+import { BROWSERS, barLevels, HELPER_HOLD_MS, HELPER_VERSION, PGREP_PATTERN, PULSE_VERSION, SHOW_HOLD_MS, browserTabsScript, cleanTitle, clipText, gradientColors, parseBrowserTabs, runningBrowsers, nowPlayingScript, parseNowPlaying, parsePulseLine, pulseBin, pulseCells, pulseStatus, resample, runningPlayers, spectrumColumns, splitLines, stepGate, textSpectrum, trackLabel, trackTime, type PulseGate } from '../../hooks/dev/pulse'
 import { band } from '../../hooks/render/devcards'
 import { findAll, makeCtx, monoTheme, textOf } from './harness'
 
@@ -125,8 +125,11 @@ describe('cells', () => {
     expect(resample([1, 0, 1, 0], 2)).toEqual([0.5, 0.5])
     expect(resample([], 3)).toEqual([0, 0, 0])
     expect(textSpectrum([0, 0.5, 1])).toBe('▁▄█')
-    expect(spectrumColumns(120)).toBe(24)
-    expect(spectrumColumns(40)).toBe(0)
+    expect(spectrumColumns(120)).toBe(119)
+    expect(spectrumColumns(20)).toBe(0)
+    expect(resample([0, 1], 3)).toEqual([0, 0.5, 1])
+    expect(barLevels([0.2, 0.8], 8)).toEqual([0.2, 0.2, -1, 0.5, 0.5, -1, 0.8, 0.8])
+    expect(textSpectrum([-1, 1])).toBe(' █')
   })
 })
 
