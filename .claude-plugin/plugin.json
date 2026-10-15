@@ -1,6 +1,6 @@
 {
   "name": "lumen",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "description": "A richer Claude Code renderer and developer cockpit: themed markdown, diagrams and charts, usage band, outline pane and dev cards.",
   "author": {
     "name": "Duy Nguyen"
@@ -62,10 +62,10 @@
       "description": "Agent cards, the agents chip in the band, agent stats in the spinner and the /lumen agents pane. Off leaves Claude Code's own agent rows.",
       "default": true
     },
-    "pulse": {
+    "music": {
       "type": "string",
-      "title": "Music pulse",
-      "description": "A live music spectrum above the prompt, independent of the cockpit band (it shows even with band off or /lumen band hidden). auto: while Spotify or Music is playing, or a YouTube / YouTube Music tab is open in a browser and audio is loud. always: whenever system audio is loud (keeps the audio tap running). off: never. Needs /lumen pulse setup for live bars.",
+      "title": "Music visualizer",
+      "description": "A live music spectrum above the prompt, independent of the cockpit band (it shows even with band off or /lumen band hidden). auto: while Spotify or Music is playing, or a YouTube / YouTube Music tab is open in a browser and audio is loud. always: whenever system audio is loud (keeps the audio tap running). off: never. Needs /lumen music setup for live bars.",
       "default": "auto",
       "options": [
         "off",
@@ -73,10 +73,10 @@
         "always"
       ]
     },
-    "pulseHeight": {
+    "musicHeight": {
       "type": "string",
-      "title": "Pulse height",
-      "description": "Rows of the pulse spectrum (it spans the full width).",
+      "title": "Music visualizer height",
+      "description": "Rows of the music visualizer (it spans the full width).",
       "default": "3",
       "options": [
         "1",

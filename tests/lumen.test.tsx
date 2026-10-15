@@ -253,8 +253,8 @@ const runLumen = ($: { command: { run: (i: never) => Promise<{ text?: unknown }>
   $.command.run({ command: 'lumen', args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 100 } } as never)
 
 test('/lumen pulse reports status', async $ => {
-  const out = await runLumen($, 'pulse')
-  expect(String(out.text)).toMatch(/pulse: auto/)
+  const out = await runLumen($, 'music')
+  expect(String(out.text)).toMatch(/music: auto/)
   expect(String(out.text)).toMatch(/helper:/)
 })
 

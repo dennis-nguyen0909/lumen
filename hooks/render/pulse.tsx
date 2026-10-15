@@ -11,7 +11,7 @@ export const pulseRow = (view: PulseView, ctx: RenderCtx): RenderNode => {
   if (view.linear) return <Text>Now playing: {title}</Text>
   const bars = view.levels ? view.levels.length : 0
   const time = view.title && !view.untimed ? trackTime(view.elapsed, view.duration) : ''
-  const hint = view.hint ? ' · /lumen pulse setup for live bars' : ''
+  const hint = view.hint ? ' · /lumen music setup for live bars' : ''
   const room = Math.max(8, ctx.columns - time.length - hint.length - 6)
   let spectrum: RenderNode = ''
   if (view.levels && bars > 0) {

@@ -1,6 +1,6 @@
 import { BLOCKS, toBase64 } from './usage'
 
-export const PULSE_VERSION = '0.4.4'
+export const PULSE_VERSION = '0.4.5'
 export const HELPER_VERSION = '1'
 export const PULSE_BANDS = 64
 export const SHOW_HOLD_MS = 2000
@@ -281,8 +281,8 @@ export type PulseStatusInput = {
 
 export const pulseStatus = (s: PulseStatusInput): string => {
   const lines = [
-    `pulse: ${s.mode === 'off' ? 'off (plugin option)' : s.hidden ? `${s.mode}, paused for this session (/lumen pulse on)` : s.mode}`,
-    `helper: ${s.helper ? `built (${s.bin})${s.running ? ', running' : ''}` : '/lumen pulse setup builds it'}`,
+    `music: ${s.mode === 'off' ? 'off (plugin option)' : s.hidden ? `${s.mode}, paused for this session (/lumen music on)` : s.mode}`,
+    `helper: ${s.helper ? `built (${s.bin})${s.running ? ', running' : ''}` : '/lumen music setup builds it'}`,
     `player: ${s.playing ? `${s.playing.app} · ${trackLabel(s.playing)}` : s.candidate ? `${s.candidate.source}${s.candidate.name ? ` · ${trackLabel(s.candidate)}` : ''} (browser tab, playback unknown)` : 'nothing playing'}`,
   ]
   if (s.error) lines.push(`last error: ${s.error}${s.error.startsWith('permission') ? ' (System Settings → Privacy & Security → System Audio Recording → your terminal)' : ''}`)

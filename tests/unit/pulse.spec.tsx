@@ -162,7 +162,7 @@ describe('misc', () => {
   })
   test('status', () => {
     const text = pulseStatus({ mode: 'auto', hidden: false, helper: false, bin: '/b', running: false, playing: { name: 'S', artist: 'A', position: 0, duration: 0, app: 'Music' }, error: 'permission', automationNote: null })
-    expect(text).toContain('/lumen pulse setup')
+    expect(text).toContain('/lumen music setup')
     expect(text).toContain('Music · S — A')
     expect(text).toContain('System Audio Recording')
     const web = pulseStatus({ mode: 'auto', hidden: false, helper: true, bin: '/b', running: true, playing: null, candidate: { name: 'S', artist: 'A', source: 'YouTube' }, error: null, automationNote: null })
@@ -193,7 +193,7 @@ describe('band pulse row', () => {
   test('no helper shows the hint and no bars', () => {
     const out = textOf(band({ ...base, pulse: { ...view, levels: null, hint: true } }, makeCtx({ columns: 120 }), () => '') as never)
     expect(out).toContain('♪ Song — Artist')
-    expect(out).toContain('/lumen pulse setup for live bars')
+    expect(out).toContain('/lumen music setup for live bars')
   })
   test('youtube candidate row has no time', () => {
     const out = textOf(band({ ...base, pulse: { ...view, title: 'Hit — Artist · YouTube', untimed: true, levels: [0.1, 0.5, 0.9, 1] } }, makeCtx({ columns: 100 }), () => '') as never)

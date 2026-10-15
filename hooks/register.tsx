@@ -383,17 +383,17 @@ async function setupPulse($: EngineInterface): Promise<string> {
   const src = `${$.plugin.root}/helpers/pulse/main.swift`
   if (!(await $.fs.exists(src))) return `helper source not found: ${src}`
   const out = pulseBin(places.home)
-  $.ui.toast('Building the pulse helper (swiftc)…', { timeoutMs: 6000 })
+  $.ui.toast('Building the music helper (swiftc)…', { timeoutMs: 6000 })
   await $.process.run(['mkdir', '-p', pulseDir(places.home)], { timeoutMs: 5000 }).catch(() => null)
   const built = await $.process.run(['swiftc', '-O', '-o', out, src], { timeoutMs: 300000 }).catch((err: unknown) => ({ exitCode: -1, stdout: '', stderr: err instanceof Error ? err.message : String(err) }))
   if (built.exitCode !== 0) {
     const detail = built.stderr.trim().split('\n').slice(-4).join('\n')
-    return `pulse helper build failed (swiftc exit ${built.exitCode}). Install the Xcode command line tools with xcode-select --install and retry.\n${detail}`
+    return `music helper build failed (swiftc exit ${built.exitCode}). Install the Xcode command line tools with xcode-select --install and retry.\n${detail}`
   }
   pulseLive.helper = true
   pulseLive.retryAt = 0
   void stepPulse($)
-  return `pulse helper built at ${out}. Allow System Audio Recording for your terminal in System Settings → Privacy & Security if macOS asks.`
+  return `music helper built at ${out}. Allow System Audio Recording for your terminal in System Settings → Privacy & Security if macOS asks.`
 }
 
 async function pulseView($: EngineInterface, e: { requestId: string; surface: RenderSurface }, ctx: RenderCtx): Promise<PulseView | null> {
@@ -426,10 +426,10 @@ async function pulseView($: EngineInterface, e: { requestId: string; surface: Re
 async function pulseCommand($: EngineInterface, arg: string): Promise<string> {
   if (arg === 'setup') return setupPulse($)
   if (arg === 'off' || arg === 'on') {
-    if (pulseMode === 'off') return 'pulse is off in the plugin options (Music pulse in /config).'
+    if (pulseMode === 'off') return 'the music visualizer is off in the plugin options (Music visualizer in /config).'
     pulsePaused = arg === 'off'
     await stepPulse($)
-    return `music pulse ${pulsePaused ? 'off' : 'on'} (the band is separate: /lumen band).`
+    return `music visualizer ${pulsePaused ? 'off' : 'on'} (the band is separate: /lumen band).`
   }
   pulseLive.helper = places.home !== '' && (await $.fs.exists(pulseBin(places.home)))
   return pulseStatus({ mode: pulseMode, hidden: pulsePaused, helper: pulseLive.helper, bin: pulseBin(places.home), running: pulseLive.running, playing: pulseLive.playing, candidate: pulseLive.candidate, error: pulseLive.error, automationNote: pulseLive.note })
@@ -524,8 +524,8 @@ export const register: Register = async (on, options) => {
   isLinear = options.linear === true
   graphicsOn = options.graphics !== 'text'
   agentsOptionOff = options.agents === false
-  pulseMode = pick(options.pulse, ['off', 'auto', 'always'] as const, 'auto')
-  pulseRows = Math.max(1, Math.min(6, Number.parseInt(String(options.pulseHeight ?? '3'), 10) || 3))
+  pulseMode = pick(options.music, ['off', 'auto', 'always'] as const, 'auto')
+  pulseRows = Math.max(1, Math.min(6, Number.parseInt(String(options.musicHeight ?? '3'), 10) || 3))
   themeOverrides = overridesFromOptions(options as Record<string, unknown>)
   toolStyle = pick(options.toolStyle, ['chat', 'tree-dim', 'tree-bold', 'classic'] as const, 'chat')
   clockMode = pick(options.clock, ['off', '24h', '12h'] as const, 'off')
@@ -548,7 +548,7 @@ export const register: Register = async (on, options) => {
     await loadTheme($, String(options.theme ?? ''))
     await refreshPlaces($)
     sessionStartedAt = await $.clock.now()
-    await $.command.register({ name: 'lumen', description: 'outline, agents, pulse, search, setup, export, band, theme, copy, save, explain, handoff, demo', argumentHint: '[outline|agents|pulse|search|setup|export|band|theme|copy|save|explain|handoff|demo]' })
+    await $.command.register({ name: 'lumen', description: 'outline, agents, music, search, setup, export, band, theme, copy, save, explain, handoff, demo', argumentHint: '[outline|agents|music|search|setup|export|band|theme|copy|save|explain|handoff|demo]' })
     void refreshGit($)
     pulseLive.poller?.cancel()
     pulseLive.poller = null
@@ -566,7 +566,7 @@ export const register: Register = async (on, options) => {
     const [sub = '', ...rest] = parts
     if (sub === '' || sub === 'help') return { text: HELP }
     if (sub === 'demo') return { text: DEMO }
-    if (sub === 'pulse') return { text: await pulseCommand($, rest[0] ?? '') }
+    if (sub === 'music' || sub === 'pulse') return { text: await pulseCommand($, rest[0] ?? '') }
     if (sub === 'agents' && (rest[0] === 'off' || rest[0] === 'on')) {
       if (rest[0] === 'on') {
         if (agentsOptionOff) return { text: 'Agent cards are off in the plugin options (Agent cards in /config).' }
