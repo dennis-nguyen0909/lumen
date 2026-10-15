@@ -213,7 +213,7 @@ Without the helper you still get `♪ title — artist` with a hint, and no fake
 | `musicSize` | `small` / `medium` / `large` | small (default): one line, title and a short spectrum side by side. medium: full-width spectrum, 3 rows. large: full width, 6 rows. Bar colors follow the theme's chart palette. |
 | `musicPosition` | `bottom` / `top` / `left` / `right` | Where it sits around the band (default bottom); left/right put it beside the band stats. |
 
-Commands: `/lumen music` (status: helper, player, last error), `/lumen music setup`, `/lumen music off` and `/lumen music on` (for this session). `/lumen pulse` still works as an old alias.
+Commands: `/lumen music` (status: helper, player, last error), `/lumen music setup`, `/lumen music off` and `/lumen music on` (for this session), `/lumen music small|medium|large` and `/lumen music top|bottom|left|right` (saved like the /config options). `/lumen pulse` still works as an old alias.
 
 ## Configuration
 

@@ -295,3 +295,14 @@ test('theme picker pane draws a focused select with every theme', async ($, on) 
   expect(JSON.stringify(sets)).toContain('dracula')
   await ui.unmount()
 })
+
+test('/lumen music medium saves the size option', async ($, on) => {
+  const sets: unknown[] = []
+  on('config.set', (...args: unknown[]) => {
+    sets.push(args)
+    return { value: 'medium' }
+  })
+  const out = await runLumen($, 'music medium')
+  expect(String(out.text)).toMatch(/size set to medium/)
+  expect(JSON.stringify(sets)).toContain('musicSize')
+})

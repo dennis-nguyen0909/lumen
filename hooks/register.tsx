@@ -448,6 +448,15 @@ async function pickTheme($: EngineInterface, name: string) {
 
 async function pulseCommand($: EngineInterface, arg: string): Promise<string> {
   if (arg === 'setup') return setupPulse($)
+  if (arg === 'small' || arg === 'medium' || arg === 'large' || arg === 'top' || arg === 'bottom' || arg === 'left' || arg === 'right') {
+    const isSize = arg === 'small' || arg === 'medium' || arg === 'large'
+    const result = await $.config.set({ key: `${$.plugin.name}.${isSize ? 'musicSize' : 'musicPosition'}`, value: arg })
+    if (result.deny) return `Could not change the music visualizer: ${result.deny}`
+    if (isSize) musicSize = arg
+    else musicPosition = arg
+    $.ui.invalidate('ui.render')
+    return `music visualizer ${isSize ? 'size' : 'position'} set to ${arg}.`
+  }
   if (arg === 'off' || arg === 'on') {
     if (pulseMode === 'off') return 'the music visualizer is off in the plugin options (Music visualizer in /config).'
     pulsePaused = arg === 'off'

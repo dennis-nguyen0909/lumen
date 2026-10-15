@@ -13,7 +13,7 @@ export const HELP = `# lumen
 | \`/lumen outline\` | open the Outline pane: turns, code blocks, files touched |
 | \`/lumen agents\` | open the Agents pane: running, done and failed subagents with type, time, tokens and report |
 | \`/lumen agents off\` / \`on\` | hide or bring back agent cards, the band chip, spinner agent stats and the Agents pane for this session (\`outline off\` and \`search off\` close those panes) |
-| \`/lumen music\` | music visualizer status (Spotify, Music, YouTube tabs); \`setup\` builds the audio helper, \`off\` / \`on\` turn it off or on |
+| \`/lumen music\` | music visualizer status (Spotify, Music, YouTube tabs); \`setup\` builds the audio helper, \`off\` / \`on\` turn it off or on, \`small\` / \`medium\` / \`large\` size, \`top\` / \`bottom\` / \`left\` / \`right\` position |
 | \`/lumen search [query]\` | search this session; bookmark and copy results |
 | \`/lumen setup\` | check your terminal and get fix-it advice |
 | \`/lumen export [file.html]\` | export this session as a standalone HTML page |
