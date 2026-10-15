@@ -200,7 +200,7 @@ A live spectrum row above the prompt, drawn as a pixel `Raster` in the band (tex
 
 Setup, once:
 
-1. `/lumen pulse setup` builds a small Swift helper with `swiftc` (install the Xcode command line tools with `xcode-select --install` if missing) into `~/.cache/lumen/lumen-pulse-<version>`. macOS 14.2 or newer.
+1. `/lumen pulse setup` builds a small Swift helper with `swiftc` (install the Xcode command line tools with `xcode-select --install` if missing) into `~/.cache/lumen/lumen-pulse-v1` (kept across lumen updates; rebuilt only when the helper changes). Any YouTube page counts, the home page miniplayer included. macOS 14.2 or newer.
 2. When macOS asks, allow **System Audio Recording** for your terminal app (System Settings → Privacy & Security). The purple recording dot is macOS showing the audio tap; lumen reads only levels, never stores audio.
 3. The title and time come from Spotify or Music through AppleScript; allow the **Automation** prompt for them. lumen never launches either app.
 4. YouTube and YouTube Music are detected from browser tabs: Google Chrome, Arc, Brave Browser, Microsoft Edge, Chromium and Safari, only the ones already running. macOS asks for an **Automation** permission once per browser. lumen reads only tab titles and URLs (no JavaScript), keeps just the cleaned title and the source label (`YouTube` / `YouTube Music`), and never shows or logs URLs. A tab cannot say whether it is playing, so a YouTube tab is a candidate: the row shows `♪ title — artist · YouTube` with bars only while the audio tap hears sound, and hides after the usual quiet delay. It needs the helper from step 1.

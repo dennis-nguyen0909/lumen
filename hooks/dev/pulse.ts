@@ -1,6 +1,7 @@
 import { BLOCKS, toBase64 } from './usage'
 
-export const PULSE_VERSION = '0.4.1'
+export const PULSE_VERSION = '0.4.2'
+export const HELPER_VERSION = '1'
 export const PULSE_BANDS = 24
 export const SHOW_HOLD_MS = 2000
 export const HELPER_HOLD_MS = 5000
@@ -17,7 +18,7 @@ export const PGREP_PATTERN = ['Spotify', 'Music', ...BROWSERS].join('|')
 const TITLE_MAX = 80
 
 export const pulseDir = (home: string): string => `${home}/.cache/lumen`
-export const pulseBin = (home: string): string => `${pulseDir(home)}/lumen-pulse-${PULSE_VERSION}`
+export const pulseBin = (home: string): string => `${pulseDir(home)}/lumen-pulse-v${HELPER_VERSION}`
 
 export const nowPlayingScript = (app: PlayerApp): string => {
   const duration = app === 'Spotify' ? '(duration of current track) / 1000' : 'duration of current track'
@@ -59,7 +60,7 @@ export const browserTabsScript = (app: BrowserApp): string => {
     'repeat with i from 1 to count of tabs of window wi',
     'set u to URL of tab i of window wi',
     'if u is not missing value then',
-    'if u contains "youtube.com/watch" or u contains "music.youtube.com" or u contains "youtu.be" then',
+    'if u contains "youtube.com/" or u contains "youtu.be/" then',
     'set mark to "tab"',
     `if wi is 1 and (${isActive}) then set mark to "front"`,
     `set out to out & mark & tb & (${nameProp} of tab i of window wi) & tb & u & linefeed`,
@@ -90,20 +91,20 @@ export const cleanTitle = (raw: string): { name: string; artist: string } => {
 }
 
 const youtubeSource = (url: string): string | null => {
-  if (url.includes('music.youtube.com')) return 'YouTube Music'
-  if (url.includes('youtube.com/watch') || url.includes('youtu.be')) return 'YouTube'
+  if (/^https?:\/\/music\.youtube\.com\//.test(url)) return 'YouTube Music'
+  if (/^https?:\/\/(?:www\.|m\.)?youtube\.com\//.test(url) || /^https?:\/\/youtu\.be\//.test(url)) return 'YouTube'
   return null
 }
 
 export const parseBrowserTabs = (out: string): WebTrack | null => {
   let first: WebTrack | null = null
   for (const line of out.split(/\r?\n/)) {
-    const [kind, title, url] = line.split('\t')
+    const [kind, title = '', url] = line.split('\t')
     const source = youtubeSource(url ?? '')
-    if (!source || !title || title.trim() === '') continue
-    const { name, artist } = cleanTitle(title)
-    if (name === '') continue
-    const track = { name, artist, source }
+    if (!source) continue
+    const cleaned = cleanTitle(title)
+    const generic = /^YouTube(?: Music)?$/i.test(cleaned.name)
+    const track = { name: generic ? '' : cleaned.name, artist: generic ? '' : cleaned.artist, source }
     if (kind === 'front') return track
     first ??= track
   }
@@ -262,7 +263,7 @@ export const pulseStatus = (s: PulseStatusInput): string => {
   const lines = [
     `pulse: ${s.mode === 'off' ? 'off (plugin option)' : s.hidden ? `${s.mode}, paused for this session (/lumen pulse on)` : s.mode}`,
     `helper: ${s.helper ? `built (${s.bin})${s.running ? ', running' : ''}` : '/lumen pulse setup builds it'}`,
-    `player: ${s.playing ? `${s.playing.app} · ${trackLabel(s.playing)}` : s.candidate ? `${s.candidate.source} · ${trackLabel(s.candidate)} (browser tab, playback unknown)` : 'nothing playing'}`,
+    `player: ${s.playing ? `${s.playing.app} · ${trackLabel(s.playing)}` : s.candidate ? `${s.candidate.source}${s.candidate.name ? ` · ${trackLabel(s.candidate)}` : ''} (browser tab, playback unknown)` : 'nothing playing'}`,
   ]
   if (s.error) lines.push(`last error: ${s.error}${s.error.startsWith('permission') ? ' (System Settings → Privacy & Security → System Audio Recording → your terminal)' : ''}`)
   if (s.automationNote) lines.push(`player query: ${s.automationNote}`)

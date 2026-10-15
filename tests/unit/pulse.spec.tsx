@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { BROWSERS, HELPER_HOLD_MS, PGREP_PATTERN, PULSE_VERSION, SHOW_HOLD_MS, browserTabsScript, cleanTitle, clipText, gradientColors, parseBrowserTabs, runningBrowsers, nowPlayingScript, parseNowPlaying, parsePulseLine, pulseBin, pulseCells, pulseStatus, resample, runningPlayers, spectrumColumns, splitLines, stepGate, textSpectrum, trackLabel, trackTime, type PulseGate } from '../../hooks/dev/pulse'
+import { BROWSERS, HELPER_HOLD_MS, HELPER_VERSION, PGREP_PATTERN, PULSE_VERSION, SHOW_HOLD_MS, browserTabsScript, cleanTitle, clipText, gradientColors, parseBrowserTabs, runningBrowsers, nowPlayingScript, parseNowPlaying, parsePulseLine, pulseBin, pulseCells, pulseStatus, resample, runningPlayers, spectrumColumns, splitLines, stepGate, textSpectrum, trackLabel, trackTime, type PulseGate } from '../../hooks/dev/pulse'
 import { band } from '../../hooks/render/devcards'
 import { findAll, makeCtx, monoTheme, textOf } from './harness'
 
@@ -48,6 +48,12 @@ describe('youtube tabs', () => {
     expect(cleanTitle(' - Song')).toEqual({ name: '- Song', artist: '' })
     expect(cleanTitle(`${'x'.repeat(200)} - YouTube`).name.length).toBe(80)
   })
+  test('accepts youtube home and miniplayer tabs without a song title', () => {
+    expect(parseBrowserTabs('front\t(151) YouTube\thttps://www.youtube.com/\n')).toEqual({ name: '', artist: '', source: 'YouTube' })
+    expect(parseBrowserTabs('tab\tPlaylist - YouTube\thttps://www.youtube.com/playlist?list=x\n')).toEqual({ name: 'Playlist', artist: '', source: 'YouTube' })
+    expect(parseBrowserTabs('front\tEvil\thttps://notyoutube.com.evil.io/\n')).toBeNull()
+  })
+
   test('parses tab output, front tab first, never exposing urls', () => {
     const out = 'tab\tOther - Song - YouTube\thttps://www.youtube.com/watch?v=1\nfront\t(2) Artist - Hit - YouTube Music\thttps://music.youtube.com/watch?v=2\n'
     const found = parseBrowserTabs(out)
@@ -56,7 +62,7 @@ describe('youtube tabs', () => {
     expect(parseBrowserTabs('tab\tT - YouTube\thttps://youtu.be/x')).toEqual({ name: 'T', artist: '', source: 'YouTube' })
   })
   test('ignores non-youtube, empty and garbage output', () => {
-    for (const bad of ['', '\n', 'tab\tNews\thttps://example.com/watch', 'tab\t\thttps://youtube.com/watch?v=1', 'garbage']) expect(parseBrowserTabs(bad)).toBeNull()
+    for (const bad of ['', '\n', 'tab\tNews\thttps://example.com/watch', 'garbage']) expect(parseBrowserTabs(bad)).toBeNull()
   })
   test('browsers from pgrep and scripts', () => {
     expect(runningBrowsers('1 Safari\n2 Google Chrome\n3 Music\n')).toEqual(['Google Chrome', 'Safari'])
@@ -148,7 +154,7 @@ describe('visibility', () => {
 
 describe('misc', () => {
   test('helper path and version track plugin.json', () => {
-    expect(pulseBin('/h')).toBe(`/h/.cache/lumen/lumen-pulse-${PULSE_VERSION}`)
+    expect(pulseBin('/h')).toBe(`/h/.cache/lumen/lumen-pulse-v${HELPER_VERSION}`)
     expect(PULSE_VERSION).toBe(JSON.parse(readFileSync('.claude-plugin/plugin.json', 'utf8')).version)
   })
   test('status', () => {

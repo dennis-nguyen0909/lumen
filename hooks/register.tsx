@@ -408,7 +408,7 @@ async function pulseView($: EngineInterface, e: { requestId: string; surface: Re
   const now = await $.clock.now()
   const elapsed = np ? np.position + Math.max(0, now - pulseLive.polledAt) / 1000 : 0
   return {
-    title: np ? trackLabel(np) : web ? `${trackLabel(web)} · ${web.source}` : null,
+    title: np ? trackLabel(np) : web ? (web.name ? `${trackLabel(web)} · ${web.source}` : web.source) : null,
     elapsed: np && np.duration > 0 ? Math.min(np.duration, elapsed) : elapsed,
     duration: np?.duration ?? 0,
     levels: live ? resample(pulseLive.levels, columns) : null,
