@@ -13,7 +13,8 @@
     "vendor:check": "bun scripts/vendor-check.mjs",
     "check:comments": "bun scripts/check-comments.mjs",
     "check:versions": "bun scripts/check-versions.mjs",
-    "preview:build": "bun scripts/preview/scenes.tsx"
+    "preview:build": "bun scripts/preview/scenes.tsx",
+    "pulse:build": "mkdir -p .build && swiftc -O -o .build/lumen-pulse helpers/pulse/main.swift"
   },
   "devDependencies": {
     "@types/bun": "^1.4.2",

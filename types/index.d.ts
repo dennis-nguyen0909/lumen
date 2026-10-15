@@ -21,6 +21,7 @@ declare module 'claude-code' {
   interface PluginState {
     lumen: {
       bandHidden: boolean
+      agentsHidden: boolean
       expanded: string[]
       git: LumenBranchStatus | null
       files: LumenFile[]

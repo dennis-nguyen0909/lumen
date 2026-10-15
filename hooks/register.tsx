@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, RenderElement, RenderNode, RenderSurface } from 'claude-code'
+import type { EngineInterface, Register, RenderElement, RenderNode, RenderSurface, Timer } from 'claude-code'
 
 import type { Block, RenderCtx, RenderStyle } from './contracts'
 import { DEFAULT_STYLE } from './contracts'
@@ -20,6 +20,8 @@ import { clockSuffix, promptBubble } from './render/prompt'
 import type { PromptStyle } from './render/prompt'
 import { onAgentResult, onSpawn, onSpawned, onTaskNotification, onToolCall, summarize as summarizeAgents } from './dev/agents'
 import type { AgentRun } from './dev/agents'
+import { PULSE_BANDS, nowPlayingScript, parseNowPlaying, parsePulseLine, pulseBin, pulseCells, pulseDir, pulseStatus, resample, runningPlayers, spectrumColumns, splitLines, stepGate, trackLabel } from './dev/pulse'
+import type { NowPlaying, PulseGate, PulseMode, PulseView } from './dev/pulse'
 import { agentCard, agentsChip, agentsPane, taskNotificationRow } from './render/agents'
 import { burnRate, costBurn, costRateText, burnChipData, pushSample } from './dev/burn'
 import type { CostSample, UsageSample } from './dev/burn'
@@ -39,6 +41,7 @@ const PANE = 'lumen-outline'
 const SEARCH = 'lumen-search'
 const AGENTS = 'lumen-agents'
 
+const agentsHidden = atom({ plugin: 'lumen', key: 'agentsHidden' } as const, false)
 const bandHidden = atom({ plugin: 'lumen', key: 'bandHidden' } as const, false)
 const expanded = atom({ plugin: 'lumen', key: 'expanded' } as const, [] as string[])
 const git = atom({ plugin: 'lumen', key: 'git' } as const, null as BranchStatus | null)
@@ -118,6 +121,29 @@ let turnCount = 0
 let agentsRun = 0
 let graphicsOn = true
 let places = { root: '', home: '' }
+let agentsOptionOff = false
+let pulseMode: PulseMode = 'auto'
+let pulseRows = 1
+let pulsePaused = false
+const pulseLive = {
+  playing: null as NowPlaying | null,
+  polledAt: 0,
+  levels: [] as number[],
+  frames: 0,
+  error: null as string | null,
+  note: null as string | null,
+  helper: false,
+  running: false,
+  stop: false,
+  retryAt: 0,
+  gate: { shown: false, lastActiveAt: 0 } as PulseGate,
+  timer: null as Timer | null,
+  poller: null as Timer | null,
+  site: '',
+  columns: 0,
+  textMode: false,
+  tick: 0,
+}
 let toolStyle: ToolStyle = 'chat'
 let renderStyle: RenderStyle = DEFAULT_STYLE
 let clockMode: 'off' | '24h' | '12h' = 'off'
@@ -219,6 +245,180 @@ async function updateRuns($: EngineInterface, change: (runs: AgentRun[]) => Agen
   await update($, agents, list => change(list as AgentRun[]) as unknown[])
 }
 
+async function agentsOff($: EngineInterface): Promise<boolean> {
+  return agentsOptionOff || (await read($, agentsHidden))
+}
+
+const pulseActiveMode = (): PulseMode => (pulsePaused ? 'off' : pulseMode)
+
+const pulsePalette = (): string[] | null => {
+  if (theme.isMono) return null
+  const raw = (PRESETS[theme.name] ?? theme).tokens
+  return [raw.accent, raw.info, raw.tip]
+}
+
+async function queryNowPlaying($: EngineInterface): Promise<NowPlaying | null> {
+  const ps = await $.process.run(['pgrep', '-x', '-l', 'Spotify|Music'], { timeoutMs: 2000 }).catch(() => null)
+  if (!ps) return null
+  for (const app of runningPlayers(ps.stdout)) {
+    const ran = await $.process.run(['osascript', '-e', nowPlayingScript(app)], { timeoutMs: 2000 }).catch(() => null)
+    if (!ran || ran.exitCode !== 0) {
+      pulseLive.note = ran ? (ran.stderr.split('\n')[0] ?? '').slice(0, 120) || 'osascript failed' : 'osascript unavailable'
+      continue
+    }
+    pulseLive.note = null
+    const found = parseNowPlaying(ran.stdout)
+    if (found) return found
+  }
+  return null
+}
+
+async function runPulseHelper($: EngineInterface) {
+  pulseLive.running = true
+  pulseLive.stop = false
+  pulseLive.error = null
+  let rest = ''
+  let seen = 0
+  try {
+    const child = $.process.spawn({ argv: [pulseBin(places.home), '--bands', String(PULSE_BANDS)] })
+    for await (const piece of child) {
+      if (pulseLive.stop) break
+      const split = splitLines(rest, piece.text)
+      rest = split.rest
+      let failed = false
+      for (const line of split.lines) {
+        const parsed = parsePulseLine(line)
+        if (parsed?.kind === 'levels') {
+          pulseLive.levels = parsed.values
+          pulseLive.frames++
+          seen++
+        } else if (parsed?.kind === 'error') {
+          pulseLive.error = parsed.message
+          failed = true
+        }
+      }
+      if (failed) break
+      if (!pulseLive.gate.shown && seen >= 15) {
+        seen = 0
+        void stepPulse($)
+      }
+    }
+  } catch (err) {
+    pulseLive.error = err instanceof Error ? err.message.slice(0, 120) : 'helper failed'
+  }
+  if (!pulseLive.stop && !pulseLive.error) pulseLive.error = 'helper exited'
+  pulseLive.running = false
+  pulseLive.levels = []
+  pulseLive.frames = 0
+  if (!pulseLive.stop) pulseLive.retryAt = (await $.clock.now()) + 15000
+}
+
+async function stepPulse($: EngineInterface) {
+  const now = await $.clock.now()
+  const energy = pulseLive.frames > 0 ? Math.max(0, ...pulseLive.levels) : 0
+  pulseLive.frames = 0
+  const gate = stepGate(pulseLive.gate, { mode: pulseActiveMode(), playing: pulseLive.playing !== null, energy, now })
+  const changed = gate.shown !== pulseLive.gate.shown
+  pulseLive.gate = { shown: gate.shown, lastActiveAt: gate.lastActiveAt }
+  const want = gate.wantHelper && !isLinear && pulseLive.helper && places.home !== ''
+  if (want && !pulseLive.running && now >= pulseLive.retryAt) void runPulseHelper($)
+  if (!want && pulseLive.running) pulseLive.stop = true
+  if (gate.shown && !isLinear && pulseLive.timer === null) pulseLive.timer = $.clock.every(33, () => void pulseFrame($))
+  if (!gate.shown && pulseLive.timer !== null) {
+    pulseLive.timer.cancel()
+    pulseLive.timer = null
+  }
+  if (changed || gate.shown) $.ui.invalidate('ui.render')
+}
+
+async function pulseFrame($: EngineInterface) {
+  pulseLive.tick++
+  if (pulseLive.tick % 30 === 0) void stepPulse($)
+  if (pulseLive.textMode) {
+    if (pulseLive.tick % 3 === 0) $.ui.invalidate('ui.render')
+    return
+  }
+  if (pulseLive.site === '' || pulseLive.columns === 0 || !pulseLive.running || pulseLive.levels.length === 0) return
+  const cells = pulseCells(resample(pulseLive.levels, pulseLive.columns), pulseRows, pulsePalette())
+  await $.ui.blit({ requestId: pulseLive.site, key: 'pulse', cells, columns: pulseLive.columns, rows: pulseRows }).catch(() => undefined)
+}
+
+async function pollPulse($: EngineInterface) {
+  if (pulseMode === 'off') return
+  try {
+    pulseLive.helper = places.home !== '' && (await $.fs.exists(pulseBin(places.home)))
+    pulseLive.playing = await queryNowPlaying($)
+    pulseLive.polledAt = await $.clock.now()
+  } catch {
+    pulseLive.playing = null
+  }
+  await stepPulse($)
+}
+
+function stopPulse() {
+  pulseLive.stop = true
+  pulseLive.poller?.cancel()
+  pulseLive.poller = null
+  pulseLive.timer?.cancel()
+  pulseLive.timer = null
+  pulseLive.gate = { shown: false, lastActiveAt: 0 }
+}
+
+async function setupPulse($: EngineInterface): Promise<string> {
+  if (places.home === '') return 'could not find your home directory.'
+  const src = `${$.plugin.root}/helpers/pulse/main.swift`
+  if (!(await $.fs.exists(src))) return `helper source not found: ${src}`
+  const out = pulseBin(places.home)
+  $.ui.toast('Building the pulse helper (swiftc)…', { timeoutMs: 6000 })
+  await $.process.run(['mkdir', '-p', pulseDir(places.home)], { timeoutMs: 5000 }).catch(() => null)
+  const built = await $.process.run(['swiftc', '-O', '-o', out, src], { timeoutMs: 300000 }).catch((err: unknown) => ({ exitCode: -1, stdout: '', stderr: err instanceof Error ? err.message : String(err) }))
+  if (built.exitCode !== 0) {
+    const detail = built.stderr.trim().split('\n').slice(-4).join('\n')
+    return `pulse helper build failed (swiftc exit ${built.exitCode}). Install the Xcode command line tools with xcode-select --install and retry.\n${detail}`
+  }
+  pulseLive.helper = true
+  pulseLive.retryAt = 0
+  void stepPulse($)
+  return `pulse helper built at ${out}. Allow System Audio Recording for your terminal in System Settings → Privacy & Security if macOS asks.`
+}
+
+async function pulseView($: EngineInterface, e: { requestId: string; surface: RenderSurface }, ctx: RenderCtx): Promise<PulseView | null> {
+  pulseLive.site = e.requestId
+  pulseLive.textMode = e.surface !== 'terminal'
+  if (pulseActiveMode() === 'off' || !pulseLive.gate.shown) return null
+  const np = pulseLive.playing
+  const columns = ctx.isLinear ? 0 : spectrumColumns(ctx.columns)
+  const live = !ctx.isLinear && columns > 0 && pulseLive.running && pulseLive.levels.length > 0
+  pulseLive.columns = live ? columns : 0
+  if (!np && !live) return null
+  const now = await $.clock.now()
+  const elapsed = np ? np.position + Math.max(0, now - pulseLive.polledAt) / 1000 : 0
+  return {
+    title: np ? trackLabel(np) : null,
+    elapsed: np && np.duration > 0 ? Math.min(np.duration, elapsed) : elapsed,
+    duration: np?.duration ?? 0,
+    levels: live ? resample(pulseLive.levels, columns) : null,
+    rows: pulseRows,
+    palette: pulsePalette(),
+    raster: e.surface === 'terminal',
+    hint: !live && np !== null && !ctx.isLinear && (!pulseLive.helper || pulseLive.error !== null),
+    linear: ctx.isLinear === true,
+    columns,
+  }
+}
+
+async function pulseCommand($: EngineInterface, arg: string): Promise<string> {
+  if (arg === 'setup') return setupPulse($)
+  if (arg === 'off' || arg === 'on') {
+    if (pulseMode === 'off') return 'pulse is off in the plugin options (Music pulse in /config).'
+    pulsePaused = arg === 'off'
+    await stepPulse($)
+    return `pulse ${pulsePaused ? 'paused' : 'on'}.`
+  }
+  pulseLive.helper = places.home !== '' && (await $.fs.exists(pulseBin(places.home)))
+  return pulseStatus({ mode: pulseMode, hidden: pulsePaused, helper: pulseLive.helper, bin: pulseBin(places.home), running: pulseLive.running, playing: pulseLive.playing, error: pulseLive.error, automationNote: pulseLive.note })
+}
+
 async function showNotice($: EngineInterface, text: string, level: 'success' | 'warning' | 'danger') {
   const until = (await $.clock.now()) + 8000
   await update($, notice, () => ({ text, level, until }))
@@ -307,6 +507,9 @@ export const register: Register = async (on, options) => {
   if (options.enabled === false) return
   isLinear = options.linear === true
   graphicsOn = options.graphics !== 'text'
+  agentsOptionOff = options.agents === false
+  pulseMode = pick(options.pulse, ['off', 'auto', 'always'] as const, 'auto')
+  pulseRows = String(options.pulseHeight) === '2' ? 2 : 1
   themeOverrides = overridesFromOptions(options as Record<string, unknown>)
   toolStyle = pick(options.toolStyle, ['chat', 'tree-dim', 'tree-bold', 'classic'] as const, 'chat')
   clockMode = pick(options.clock, ['off', '24h', '12h'] as const, 'off')
@@ -329,8 +532,14 @@ export const register: Register = async (on, options) => {
     await loadTheme($, String(options.theme ?? ''))
     await refreshPlaces($)
     sessionStartedAt = await $.clock.now()
-    await $.command.register({ name: 'lumen', description: 'outline, search, setup, export, band, theme, copy, save, explain, handoff, demo', argumentHint: '[outline|search|setup|export|band|theme|copy|save|explain|handoff|demo]' })
+    await $.command.register({ name: 'lumen', description: 'outline, agents, pulse, search, setup, export, band, theme, copy, save, explain, handoff, demo', argumentHint: '[outline|agents|pulse|search|setup|export|band|theme|copy|save|explain|handoff|demo]' })
     void refreshGit($)
+    pulseLive.poller?.cancel()
+    pulseLive.poller = null
+    if (pulseMode !== 'off') {
+      void pollPulse($)
+      pulseLive.poller = $.clock.every(3000, () => void pollPulse($))
+    }
     $.clock.every(15000, () => void refreshGit($))
     return next(e)
   })
@@ -341,7 +550,25 @@ export const register: Register = async (on, options) => {
     const [sub = '', ...rest] = parts
     if (sub === '' || sub === 'help') return { text: HELP }
     if (sub === 'demo') return { text: DEMO }
+    if (sub === 'pulse') return { text: await pulseCommand($, rest[0] ?? '') }
+    if (sub === 'agents' && (rest[0] === 'off' || rest[0] === 'on')) {
+      if (rest[0] === 'on') {
+        if (agentsOptionOff) return { text: 'Agent cards are off in the plugin options (Agent cards in /config).' }
+        await update($, agentsHidden, () => false)
+        $.ui.invalidate('ui.render')
+        return { text: 'Agent cards on.' }
+      }
+      await update($, agentsHidden, () => true)
+      await $.ui.close({ id: AGENTS })
+      $.ui.invalidate('ui.render')
+      return { text: 'Agent cards off for this session. /lumen agents on brings them back.' }
+    }
+    if (['outline', 'search'].includes(sub) && ['off', 'close'].includes(rest[0] ?? '')) {
+      await $.ui.close({ id: sub === 'outline' ? PANE : SEARCH })
+      return { text: `${sub} pane closed.` }
+    }
     if (sub === 'agents') {
+      if (await agentsOff($)) return { text: 'Agent cards are off. Turn them on with /lumen agents on.' }
       await $.ui.open({ id: AGENTS, title: 'lumen · agents' })
       return { text: 'Agents pane opened.' }
     }
@@ -458,6 +685,7 @@ export const register: Register = async (on, options) => {
     }
     sessionChanges = []
     turnCount = 0
+    stopPulse()
     return next(e)
   })
 
@@ -622,8 +850,10 @@ export const register: Register = async (on, options) => {
       if (run && (run.status === 'running' || run.status === 'background')) {
         $.clock.after(0, () => void $.clock.now().then(now => updateRuns($, list => onTaskNotification(list, task, text, now))))
       }
-      const ctx = await ctxFor($, e)
-      return asElement(taskNotificationRow(task, text, ctx, run), ctx)
+      if (!(await agentsOff($))) {
+        const ctx = await ctxFor($, e)
+        return asElement(taskNotificationRow(task, text, ctx, run), ctx)
+      }
     }
     const own = (kind === 'composer' || kind === 'bridge') && !e.props.from && !e.props.task
     if (isLinear || e.props.isExpanded || !own || e.props.text.trim() === '') return next(e)
@@ -695,7 +925,7 @@ export const register: Register = async (on, options) => {
         if (badge) return asElement(badge, ctx)
       }
     }
-    if (tool === 'Agent' && !isLinear) {
+    if (tool === 'Agent' && !isLinear && !(await agentsOff($))) {
       const run = (await readRuns($)).find(r => r.id === id || r.toolUseId === id)
       if (run) {
         await refreshPlaces($)
@@ -812,6 +1042,7 @@ export const register: Register = async (on, options) => {
     const status = await read($, git)
     const touched = await read($, files)
     const ctx = await ctxFor($, e, e.props.bodyColumns)
+    const hideAgents = await agentsOff($)
     return asElement(band(
       {
         contextPercent: usage.context.percent ?? null,
@@ -823,7 +1054,8 @@ export const register: Register = async (on, options) => {
         }),
         costRate: costRateText(costBurn(costSamples, now)) || null,
         git: status,
-        agents: summarizeAgents(await readRuns($), now),
+        agents: hideAgents ? undefined : summarizeAgents(await readRuns($), now),
+        pulse: await pulseView($, e, ctx),
         notice: await read($, notice).then(n => (n && n.until > now ? { text: n.text, level: n.level } : null)),
         edits: touched.reduce((a, f) => ({ files: a.files + 1, added: a.added + f.added, removed: a.removed + f.removed }), { files: 0, added: 0, removed: 0 }),
       },
@@ -865,6 +1097,10 @@ export const register: Register = async (on, options) => {
   })
 
   on('ui.render', { component: 'Pane', requestId: AGENTS }, async ($, e) => {
+    if (await agentsOff($)) {
+      const { Text } = $.ui.resolve(e)
+      return <Text>Agent cards are off. /lumen agents on turns them back on.</Text>
+    }
     const runs = await readRuns($)
     const ctx = await ctxFor($, e, e.props.bodyColumns)
     const room = Math.max(8, (e.viewport?.rows ?? 30) - 4)
@@ -883,7 +1119,7 @@ export const register: Register = async (on, options) => {
     if (isLinear || turnStats.startedAt === 0) return next(e)
     const now = await $.clock.now()
     const cost = (await $.session.usage()).cost?.usd ?? turnStats.costAtStart
-    const running = (await readRuns($)).filter(r => r.status === 'running' || r.status === 'background').length
+    const running = (await agentsOff($)) ? 0 : (await readRuns($)).filter(r => r.status === 'running' || r.status === 'background').length
     const extra = spinnerSuffix({ elapsedMs: now - turnStats.startedAt, costDeltaUsd: cost - turnStats.costAtStart, steps: turnStats.steps, tools: turnStats.tools, mode: e.props.mode, agentsRunning: running })
     return next(extra ? { ...e, props: { ...e.props, suffix: `${e.props.suffix}${extra}` } } : e)
   }).catch(($, e, next) => next(e))

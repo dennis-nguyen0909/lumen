@@ -87,6 +87,11 @@ To keep the plugin but fall back to Claude Code's own renderer, set the `enabled
 4. Run `/lumen outline` to open the outline pane; run `/lumen search login` to search the session.
 5. Run `/lumen setup` to check your terminal's colors, graphics and clipboard support.
 
+## What's new in 0.4
+
+- **Music pulse** — a thin spectrum row in the band, synced to the audio you are listening to: `♪ Song — Artist  ▂▅▇█▆▃▂…  1:23 / 3:45`. It appears while Spotify or Music is playing and disappears when it stops. See [Music pulse](#music-pulse).
+- **Agents off** — `/lumen agents off` (or the `agents` option) leaves Claude Code's own agent rows: no agent cards, band chip, spinner agent count or Agents pane. `/lumen agents on` brings them back.
+
 ## What's new in 0.3
 
 - **Subagent management** — every `Agent` call gets a card (type · description · time · tokens · tools · `+/−` lines · worktree · first line of its report, colored stripe per agent); `/lumen agents` opens an **Agents pane** (tree of running / done / failed / background agents, press a row to copy its report); the band shows `◆ 3 agents · 2 running`; background-agent notifications get their own row.
@@ -171,6 +176,8 @@ Type these inside Claude Code. `/lumen` with no arguments prints the command lis
 | `/lumen` or `/lumen help` | Show the command table |
 | `/lumen demo` | Draw every element lumen supports |
 | `/lumen agents` | Agents pane: running, done and failed subagents with type, time, tokens and report |
+| `/lumen agents off` / `on` | Hide or bring back agent cards, the band chip, spinner agent count and the Agents pane for this session |
+| `/lumen pulse` | Music pulse status; `setup` builds the helper, `off` / `on` pause or resume |
 | `/lumen outline` | Open the outline pane: turns, code blocks, files touched |
 | `/lumen search [text]` | Open the search pane, optionally with a query; supports bookmarks |
 | `/lumen setup` | Detect your terminal and report color, graphics, mouse, tmux and clipboard, with fix-its |
@@ -187,6 +194,25 @@ Type these inside Claude Code. `/lumen` with no arguments prints the command lis
 
 ![/lumen setup report in Apple Terminal](docs/screenshots/setup.png)
 
+## Music pulse
+
+A live spectrum row above the prompt, drawn as a pixel `Raster` in the band (text blocks `▁▂▃▄▅▆▇█` on surfaces without Raster; plain `Now playing: title — artist` in screen-reader mode). It needs the band on.
+
+Setup, once:
+
+1. `/lumen pulse setup` builds a small Swift helper with `swiftc` (install the Xcode command line tools with `xcode-select --install` if missing) into `~/.cache/lumen/lumen-pulse-<version>`. macOS 14.2 or newer.
+2. When macOS asks, allow **System Audio Recording** for your terminal app (System Settings → Privacy & Security). The purple recording dot is macOS showing the audio tap; lumen reads only levels, never stores audio.
+3. The title and time come from Spotify or Music through AppleScript; allow the **Automation** prompt for them. lumen never launches either app.
+
+Without the helper you still get `♪ title — artist` with a hint, and no fake animation.
+
+| Option | Values | What it does |
+| --- | --- | --- |
+| `pulse` | `off` / `auto` / `always` | auto (default): show while Spotify or Music plays. always: keep the audio tap running and show whenever system audio is loud (YouTube and so on). |
+| `pulseHeight` | `1` / `2` | Rows of the spectrum. |
+
+Commands: `/lumen pulse` (status: helper, player, last error), `/lumen pulse setup`, `/lumen pulse off` and `/lumen pulse on` (pause or resume for this session).
+
 ## Configuration
 
 Open `/config` and look for the lumen rows (Theme, Cockpit band, Charts, Tool output and so on), or set options in a settings file. The theme can also be changed with `/lumen theme <name>`.
@@ -201,6 +227,9 @@ Options (from `.claude-plugin/plugin.json`):
 | `diagramHints` | `true` / `false` | `true` | Tell the model (about 150 tokens per prompt) that tables, alerts, mermaid diagrams and charts render here. |
 | `graphics` | `auto` / `text` | `auto` | auto: bar/line/pie charts draw as pixel graphics where the surface can (terminal Raster, desktop SVG). text: always text art. |
 | `toolOutput` | `full` / `quiet` | `full` | full: Claude Code's own tool output plus lumen cards. quiet: calls that only read (Read, Grep, Glob, read-only shell) draw one summary line; edits show a diff card; errors always show. |
+| `agents` | `true` / `false` | `true` | Agent cards, the agents chip in the band, agent stats in the spinner and the /lumen agents pane. Off leaves Claude Code's own agent rows. |
+| `pulse` | `off` / `auto` / `always` | `auto` | Live music spectrum row in the band; see Music pulse. |
+| `pulseHeight` | `1` / `2` | `1` | Rows of the pulse spectrum. |
 | `diffCards` | `true` / `false` | `true` | Draw Edit and Write calls as a diff card with +/- stats. |
 | `linear` | `true` / `false` | `false` | Linear plain text: no boxes, borders or colors; tables and lists read out row by row. |
 | `toolRows` | `true` / `false` | `true` | Draw each tool call and each collapsed group as one quiet line with a status dot (Used 3 claude-in-chrome computers · 1 failed ●). |

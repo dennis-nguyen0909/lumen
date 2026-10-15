@@ -1,0 +1,189 @@
+import { BLOCKS, toBase64 } from './usage'
+
+export const PULSE_VERSION = '0.4.0'
+export const PULSE_BANDS = 24
+export const SHOW_HOLD_MS = 2000
+export const HELPER_HOLD_MS = 5000
+export const ENERGY_THRESHOLD = 0.04
+
+export type PulseMode = 'off' | 'auto' | 'always'
+export type PlayerApp = 'Spotify' | 'Music'
+export type NowPlaying = { name: string; artist: string; position: number; duration: number; app: PlayerApp }
+
+export const pulseDir = (home: string): string => `${home}/.cache/lumen`
+export const pulseBin = (home: string): string => `${pulseDir(home)}/lumen-pulse-${PULSE_VERSION}`
+
+export const nowPlayingScript = (app: PlayerApp): string => {
+  const duration = app === 'Spotify' ? '(duration of current track) / 1000' : 'duration of current track'
+  return [
+    `if application "${app}" is running then`,
+    `tell application "${app}"`,
+    'if player state is playing then',
+    `return "playing" & tab & (name of current track) & tab & (artist of current track) & tab & (player position as integer) & tab & (${duration} as integer) & tab & "${app}"`,
+    'end if',
+    'end tell',
+    'end if',
+    'return "stopped"',
+  ].join('\n')
+}
+
+export const runningPlayers = (pgrepOut: string): PlayerApp[] => {
+  const names = new Set(pgrepOut.split('\n').map(l => l.trim().replace(/^\d+\s+/, '')))
+  return (['Spotify', 'Music'] as const).filter(app => names.has(app))
+}
+
+export const parseNowPlaying = (out: string): NowPlaying | null => {
+  const parts = out.replace(/[\r\n]+$/, '').split('\t')
+  if (parts[0] !== 'playing' || parts.length < 6) return null
+  const app = parts[5] === 'Music' ? 'Music' : parts[5] === 'Spotify' ? 'Spotify' : null
+  const name = (parts[1] ?? '').trim()
+  if (!app || name === '') return null
+  const num = (s: string | undefined): number => {
+    const n = Number(s)
+    return Number.isFinite(n) && n > 0 ? n : 0
+  }
+  return { name, artist: (parts[2] ?? '').trim(), position: num(parts[3]), duration: num(parts[4]), app }
+}
+
+export type PulseLine =
+  | { kind: 'rate'; rate: number; bands: number }
+  | { kind: 'levels'; values: number[] }
+  | { kind: 'error'; message: string }
+
+export const parsePulseLine = (line: string): PulseLine | null => {
+  const text = line.trim()
+  if (text.startsWith('R ')) {
+    const [rate, bands] = text.slice(2).trim().split(/\s+/).map(Number)
+    return Number.isFinite(rate) && Number.isFinite(bands) && bands! > 0 ? { kind: 'rate', rate: rate!, bands: bands! } : null
+  }
+  if (text.startsWith('L ')) {
+    const values = text.slice(2).split(',').map(s => {
+      const n = Number(s)
+      return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0
+    })
+    return values.length > 0 && text.length > 2 ? { kind: 'levels', values } : null
+  }
+  if (text === 'E' || text.startsWith('E ')) return { kind: 'error', message: text.slice(2).trim() || 'unknown error' }
+  return null
+}
+
+export const splitLines = (buffer: string, chunk: string): { lines: string[]; rest: string } => {
+  const parts = (buffer + chunk).split('\n')
+  const rest = parts.pop() ?? ''
+  return { lines: parts, rest: rest.length > 4096 ? '' : rest }
+}
+
+export const resample = (levels: readonly number[], n: number): number[] => {
+  if (n <= 0) return []
+  if (levels.length === 0) return new Array<number>(n).fill(0)
+  return Array.from({ length: n }, (_, i) => {
+    const from = Math.floor((i * levels.length) / n)
+    const to = Math.max(from + 1, Math.floor(((i + 1) * levels.length) / n))
+    let sum = 0
+    for (let j = from; j < to; j++) sum += levels[j] ?? 0
+    return sum / (to - from)
+  })
+}
+
+const hexToRgb = (hex: string): [number, number, number] | null => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim())
+  if (!m) return null
+  const n = parseInt(m[1]!, 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+
+export const gradientColors = (stops: readonly string[], n: number): number[] => {
+  const rgb = stops.map(hexToRgb).filter((c): c is [number, number, number] => c !== null)
+  if (rgb.length === 0) return new Array<number>(n).fill(0x01000000)
+  return Array.from({ length: n }, (_, i) => {
+    const pos = n <= 1 ? 0 : (i / (n - 1)) * (rgb.length - 1)
+    const a = rgb[Math.min(rgb.length - 1, Math.floor(pos))]!
+    const b = rgb[Math.min(rgb.length - 1, Math.floor(pos) + 1)]!
+    const f = pos - Math.floor(pos)
+    const mix = (k: 0 | 1 | 2) => Math.round(a[k] + (b[k] - a[k]) * f)
+    return (mix(0) << 16) | (mix(1) << 8) | mix(2)
+  })
+}
+
+export const pulseCells = (levels: readonly number[], rows: number, palette: readonly string[] | null): string => {
+  const columns = levels.length
+  const colors = palette ? gradientColors(palette, columns) : new Array<number>(columns).fill(0x01000000)
+  const words = new Uint32Array(columns * rows * 3)
+  for (let x = 0; x < columns; x++) {
+    const eighths = Math.round(Math.max(0, Math.min(1, levels[x] ?? 0)) * rows * 8)
+    for (let y = 0; y < rows; y++) {
+      const level = Math.max(0, Math.min(8, eighths - (rows - 1 - y) * 8))
+      const i = (y * columns + x) * 3
+      words[i] = level === 0 ? 0x20 : BLOCKS[level - 1]!.codePointAt(0)!
+      words[i + 1] = colors[x]!
+      words[i + 2] = 0x01000000
+    }
+  }
+  return toBase64(new Uint8Array(words.buffer))
+}
+
+export const textSpectrum = (levels: readonly number[]): string =>
+  levels.map(v => BLOCKS[Math.max(0, Math.min(7, Math.ceil(Math.max(0, Math.min(1, v)) * 8) - 1))] ?? ' ').join('')
+
+export const spectrumColumns = (width: number): number => (width >= 100 ? 24 : width >= 72 ? 16 : width >= 56 ? 10 : 0)
+
+export const trackLabel = (np: Pick<NowPlaying, 'name' | 'artist'>): string => (np.artist ? `${np.name} — ${np.artist}` : np.name)
+
+export const clipText = (text: string, max: number): string => {
+  const chars = Array.from(text)
+  return chars.length <= max ? text : max <= 1 ? '…' : `${chars.slice(0, max - 1).join('')}…`
+}
+
+const mmss = (sec: number): string => {
+  const s = Math.max(0, Math.floor(sec))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+export const trackTime = (position: number, duration: number): string =>
+  duration > 0 ? `${mmss(Math.min(position, duration))} / ${mmss(duration)}` : mmss(position)
+
+export type PulseGate = { shown: boolean; lastActiveAt: number }
+export type PulseGateInput = { mode: PulseMode; playing: boolean; energy: number; now: number }
+
+export const stepGate = (prev: PulseGate, i: PulseGateInput): PulseGate & { wantHelper: boolean } => {
+  if (i.mode === 'off') return { shown: false, lastActiveAt: 0, wantHelper: false }
+  const active = i.playing || (i.mode === 'always' && i.energy > ENERGY_THRESHOLD)
+  const lastActiveAt = active ? i.now : prev.lastActiveAt
+  const idle = lastActiveAt > 0 ? i.now - lastActiveAt : Infinity
+  return { shown: active || idle < SHOW_HOLD_MS, lastActiveAt, wantHelper: i.mode === 'always' || active || idle < HELPER_HOLD_MS }
+}
+
+export type PulseView = {
+  title: string | null
+  elapsed: number
+  duration: number
+  levels: readonly number[] | null
+  rows: number
+  palette: readonly string[] | null
+  raster: boolean
+  hint: boolean
+  linear: boolean
+  columns: number
+}
+
+export type PulseStatusInput = {
+  mode: PulseMode
+  hidden: boolean
+  helper: boolean
+  bin: string
+  running: boolean
+  playing: NowPlaying | null
+  error: string | null
+  automationNote: string | null
+}
+
+export const pulseStatus = (s: PulseStatusInput): string => {
+  const lines = [
+    `pulse: ${s.mode === 'off' ? 'off (plugin option)' : s.hidden ? `${s.mode}, paused for this session (/lumen pulse on)` : s.mode}`,
+    `helper: ${s.helper ? `built (${s.bin})${s.running ? ', running' : ''}` : '/lumen pulse setup builds it'}`,
+    `player: ${s.playing ? `${s.playing.app} · ${trackLabel(s.playing)}` : 'nothing playing'}`,
+  ]
+  if (s.error) lines.push(`last error: ${s.error}${s.error.startsWith('permission') ? ' (System Settings → Privacy & Security → System Audio Recording → your terminal)' : ''}`)
+  if (s.automationNote) lines.push(`player query: ${s.automationNote}`)
+  return lines.join('\n')
+}

@@ -3,6 +3,8 @@ import type { RenderNode } from 'claude-code'
 import type { RenderCtx } from '../contracts'
 import type { AgentSummary } from '../dev/agents'
 import { agentsChip } from './agents'
+import type { PulseView } from '../dev/pulse'
+import { pulseRow } from './pulse'
 import type { BranchStatus, Danger, HttpResponse, StackFrame, TestSummary } from '../dev'
 import { bar } from '../diagram'
 import { borderProps, mutedProps, tint } from './style'
@@ -120,6 +122,7 @@ export type BandData = {
   edits: { files: number; added: number; removed: number }
   notice?: { text: string; level: 'success' | 'warning' | 'danger' } | null
   agents?: AgentSummary
+  pulse?: PulseView | null
 }
 
 const levelColor = (ctx: RenderCtx, percent: number): string => {
@@ -185,9 +188,16 @@ export const band = (data: BandData, ctx: RenderCtx, meter: (p: number, w: numbe
     if (i > 0) joined.push(sep)
     joined.push(part)
   })
-  return (
+  const row = (
     <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
       {joined}
+    </Box>
+  )
+  if (!data.pulse) return row
+  return (
+    <Box flexDirection="column">
+      {row}
+      {pulseRow(data.pulse, ctx)}
     </Box>
   )
 }

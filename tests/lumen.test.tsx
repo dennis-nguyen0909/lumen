@@ -248,3 +248,31 @@ test('quadrant chart draws instead of source', async $ => {
   expect(await ui.find({ type: 'Text', text: /Agent card/ })).toBeDefined()
   await ui.unmount()
 })
+
+const runLumen = ($: { command: { run: (i: never) => Promise<{ text?: unknown }> } }, args: string) =>
+  $.command.run({ command: 'lumen', args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 100 } } as never)
+
+test('/lumen pulse reports status', async $ => {
+  const out = await runLumen($, 'pulse')
+  expect(String(out.text)).toMatch(/pulse: auto/)
+  expect(String(out.text)).toMatch(/helper:/)
+})
+
+test('/lumen agents off hides agent cards and the pane', async ($, on) => {
+  engineRow(on)
+  on('ui.close', () => ({ value: undefined }) as never)
+  const off = await runLumen($, 'agents off')
+  expect(String(off.text)).toMatch(/off for this session/)
+  const again = await runLumen($, 'agents')
+  expect(String(again.text)).toMatch(/Agent cards are off/)
+  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'ToolResult', props: { tool_use_id: 'ag9', tool: 'Agent', output: { status: 'completed', content: [{ type: 'text', text: 'done' }] }, isErrored: false } })
+  expect(await ui.find({ type: 'Text', text: /engine row/ })).toBeDefined()
+  await ui.unmount()
+  const back = await runLumen($, 'agents on')
+  expect(String(back.text)).toMatch(/on/)
+})
+
+test('agents option off turns the pane command into a hint', { options: { agents: false } }, async $ => {
+  const res = await runLumen($, 'agents')
+  expect(String(res.text)).toMatch(/off/)
+})
