@@ -276,3 +276,22 @@ test('agents option off turns the pane command into a hint', { options: { agents
   const res = await runLumen($, 'agents')
   expect(String(res.text)).toMatch(/off/)
 })
+
+test('theme picker pane draws a focused select with every theme', async ($, on) => {
+  on('clock.now', () => ({ value: 1000 }))
+  const sets: unknown[] = []
+  on('config.set', (...args: unknown[]) => {
+    sets.push(args)
+    return { value: 'dracula' }
+  })
+  on('env.get', () => ({ value: '' }))
+  on('ui.close', () => ({ value: undefined }))
+  on('ui.toast', () => ({ value: undefined }))
+  const ui = await $.ui.mount({ plugin: 'lumen', surface: 'terminal', component: 'Pane', requestId: 'lumen-themes', props: { title: 'lumen · themes', isFocused: true, bodyColumns: 90, placement: 'dock', scroll: { top: 0 }, view: {} } as never })
+  expect(await ui.find({ type: 'Text', text: /Pick a theme/ })).toBeDefined()
+  expect(await ui.find({ type: 'Select' })).toBeDefined()
+  await ui.select({ key: 'lumen-theme', value: 'dracula' })
+  await new Promise(resolve => setTimeout(resolve, 50))
+  expect(JSON.stringify(sets)).toContain('dracula')
+  await ui.unmount()
+})

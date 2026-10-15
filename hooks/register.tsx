@@ -9,7 +9,7 @@ import { drawDiagram, drawGraphic } from './diagram'
 import { DEMO, HELP, HINT } from './help'
 import { parse } from './parse'
 import { copyReplyButton, copyReplyRule, isNarration, jsonOutputCard, renderBlocks, renderReply, renderSummary } from './render'
-import { band, dangerRow, httpCard, outline, paneFrame, sectionHeader, stackCard, testCard, themeGallery, turnFooter } from './render/devcards'
+import { band, dangerRow, httpCard, outline, paneFrame, sectionHeader, stackCard, testCard, themeGallery, themePicker, turnFooter } from './render/devcards'
 import type { OutlineFile, OutlineTurn } from './render/devcards'
 import { renderLinear } from './render/linear'
 import { searchPane } from './render/searchPane'
@@ -41,6 +41,7 @@ import type { ResolvedTheme } from './theme'
 const PANE = 'lumen-outline'
 const SEARCH = 'lumen-search'
 const AGENTS = 'lumen-agents'
+const THEMES = 'lumen-themes'
 
 const agentsHidden = atom({ plugin: 'lumen', key: 'agentsHidden' } as const, false)
 const bandHidden = atom({ plugin: 'lumen', key: 'bandHidden' } as const, false)
@@ -423,6 +424,20 @@ async function pulseView($: EngineInterface, e: { requestId: string; surface: Re
   }
 }
 
+async function switchTheme($: EngineInterface, name: string): Promise<string> {
+  const result = await $.config.set({ key: `${$.plugin.name}.theme`, value: name })
+  if (result.deny) return `Could not switch theme: ${result.deny}`
+  await loadTheme($, name)
+  $.ui.invalidate('ui.render')
+  return `theme set to ${name}.`
+}
+
+async function pickTheme($: EngineInterface, name: string) {
+  const text = await switchTheme($, name)
+  await $.ui.close({ id: THEMES })
+  $.ui.toast(`✓ ${text}`, { timeoutMs: 2500 })
+}
+
 async function pulseCommand($: EngineInterface, arg: string): Promise<string> {
   if (arg === 'setup') return setupPulse($)
   if (arg === 'off' || arg === 'on') {
@@ -623,13 +638,13 @@ export const register: Register = async (on, options) => {
     }
     if (sub === 'theme') {
       const name = rest[0] ?? ''
-      if (name === '') return { text: `Current theme: ${theme.name}. Themes: ${PRESET_NAMES.join(', ')}, random. Switch with /lumen <theme>.` }
+      if (name === '') {
+        const opened = isLinear ? { isPlaced: false } : await $.ui.open({ id: THEMES, title: 'lumen · themes', focus: true, closeOnEscape: true, rows: PRESET_NAMES.length * 2 + 8 })
+        if (opened.isPlaced) return { text: `Theme picker open (current: ${theme.name}). ↑↓ to move, Enter to apply, Esc to close.` }
+        return { text: `Current theme: ${theme.name}. Themes: ${PRESET_NAMES.join(', ')}, random. Switch with /lumen <theme>.` }
+      }
       if (!PRESET_NAMES.includes(name) && name !== 'random') return { text: `Unknown theme “${name}”. Themes: ${PRESET_NAMES.join(', ')}, random` }
-      const result = await $.config.set({ key: `${$.plugin.name}.theme`, value: name })
-      if (result.deny) return { text: `Could not switch theme: ${result.deny}` }
-      await loadTheme($, name)
-      $.ui.invalidate('ui.render')
-      return { text: `theme set to ${name}.` }
+      return { text: await switchTheme($, name) }
     }
     if (sub === 'copy') {
       if (rest[0] === 'code') {
@@ -835,7 +850,7 @@ export const register: Register = async (on, options) => {
 
   on('ui.render', { component: 'CommandOutput' }, async ($, e, next) => {
     if (e.props.isErrored || isLinear && e.props.command !== 'lumen' || e.props.text.includes('\u001b')) return next(e)
-    if (e.props.command === 'lumen' && e.props.args.trim() === 'theme' && !isLinear) {
+    if (e.props.command === 'lumen' && e.props.args.trim() === 'theme' && e.props.text.includes('Current theme') && !isLinear) {
       const ctx = await ctxFor($, e)
       return asElement(themeGallery(PRESET_NAMES.map(name => ({ name, theme: resolveTheme({ name, env: themeEnv }) })), theme.name, ctx), ctx)
     }
@@ -1119,6 +1134,14 @@ export const register: Register = async (on, options) => {
       onBookmark: hit => void $.clock.now().then(now => update($, bookmarks, list => toggleBookmark(list, hit, now))),
       onRemoveBookmark: id => void update($, bookmarks, list => removeBookmark(list, id)),
     }, room)]), ctx)
+  }).catch(($, e, next) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text color="red">lumen pane error ({next.error.kind}): {(next.error.message ?? 'no message').slice(0, 300)}</Text>
+  })
+
+  on('ui.render', { component: 'Pane', requestId: THEMES }, async ($, e) => {
+    const ctx = await ctxFor($, e, e.props.bodyColumns)
+    return asElement(paneFrame(ctx, [themePicker(PRESET_NAMES.map(name => ({ name, theme: resolveTheme({ name, env: themeEnv }) })), theme.name, ctx, name => void pickTheme($, name))]), ctx)
   }).catch(($, e, next) => {
     const { Text } = $.ui.resolve(e)
     return <Text color="red">lumen pane error ({next.error.kind}): {(next.error.message ?? 'no message').slice(0, 300)}</Text>

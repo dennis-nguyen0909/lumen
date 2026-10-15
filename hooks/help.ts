@@ -19,6 +19,7 @@ export const HELP = `# lumen
 | \`/lumen export [file.html]\` | export this session as a standalone HTML page |
 | \`/lumen <theme>\` | shortcut for \`/lumen theme <theme>\` |
 | \`/lumen band\` | show or hide the cockpit band above the prompt |
+| \`/lumen theme\` | theme picker: ↑↓ move, Enter apply, Esc close |
 | \`/lumen theme <name>\` | switch theme |
 | \`/lumen copy\` | copy the last reply |
 | \`/lumen copy code [N]\` | copy the Nth-last code block (default 1) |

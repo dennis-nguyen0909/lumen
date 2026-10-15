@@ -82,7 +82,7 @@ To keep the plugin but fall back to Claude Code's own renderer, set the `enabled
 ## Quick start
 
 1. Run `/lumen demo` to see every element lumen draws.
-2. Run `/lumen theme` to browse the 18 themes, then `/lumen tokyo-night` (or any name) to switch.
+2. Run `/lumen theme` to open the theme picker (↑↓ to move, Enter to apply, Esc to close), or `/lumen tokyo-night` (any name) to switch directly.
 3. Ask Claude for "a table of options" or "a mermaid flowchart of the request path" and watch it render.
 4. Run `/lumen outline` to open the outline pane; run `/lumen search login` to search the session.
 5. Run `/lumen setup` to check your terminal's colors, graphics and clipboard support.
@@ -183,7 +183,7 @@ Type these inside Claude Code. `/lumen` with no arguments prints the command lis
 | `/lumen setup` | Detect your terminal and report color, graphics, mouse, tmux and clipboard, with fix-its |
 | `/lumen export [file]` | Export the session to a standalone HTML file (refuses to overwrite) |
 | `/lumen band` | Show or hide the cockpit band |
-| `/lumen theme` | Show the theme gallery |
+| `/lumen theme` | Theme picker: ↑↓ move, Enter apply, Esc close (with the swatch gallery) |
 | `/lumen theme <name>` | Switch theme and save it as the `theme` option |
 | `/lumen <name>` | Shortcut for the above, for example `/lumen dracula` or `/lumen random` |
 | `/lumen copy` | Copy the last reply |

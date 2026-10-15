@@ -285,6 +285,21 @@ export const outline = (
   return paneFrame(ctx, body)
 }
 
+export const themePicker = (themes: readonly { name: string; theme: import('../contracts').Theme }[], current: string, ctx: RenderCtx, onPick: (name: string) => void): RenderNode => {
+  const { Box, Text } = ctx.el
+  const { Select } = ctx.el as Extract<import('../contracts').Elements, { Select: unknown }>
+  const width = Math.max(...themes.map(x => x.name.length)) + 2
+  const options = [...themes.map(({ name, theme }) => ({ value: name, label: `${name.padEnd(width, ' ')}${theme.isMono ? 'mono' : theme.isDark ? 'dark' : 'light'}${name === 'okabe-ito' || name === 'high-contrast' ? ' · colorblind-safe' : ''}` })), { value: 'random', label: `${'random'.padEnd(width, ' ')}a dark theme each launch` }]
+  return (
+    <Box flexDirection="column">
+      <Text bold>Pick a theme <Text {...mutedProps(ctx)}>· ↑↓ move · Enter apply · Esc close</Text></Text>
+      <Select key="lumen-theme" label="theme " options={options} value={current} autoFocus onSelect={value => onPick(value)} />
+      <Text> </Text>
+      {themeGallery(themes, current, ctx)}
+    </Box>
+  )
+}
+
 export const themeGallery = (themes: readonly { name: string; theme: import('../contracts').Theme }[], current: string, ctx: RenderCtx): RenderNode => {
   const { Box, Text } = ctx.el
   const width = Math.max(...themes.map(x => x.name.length)) + 2
