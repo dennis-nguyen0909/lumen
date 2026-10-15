@@ -22,6 +22,7 @@ import { onAgentResult, onSpawn, onSpawned, onTaskNotification, onToolCall, summ
 import type { AgentRun } from './dev/agents'
 import { PGREP_PATTERN, PULSE_BANDS, barLevels, browserTabsScript, nowPlayingScript, parseBrowserTabs, parseNowPlaying, parsePulseLine, pulseBin, pulseCells, pulseDir, pulseStatus, runningBrowsers, shapeLevels, runningPlayers, spectrumColumns, splitLines, stepGate, trackLabel } from './dev/pulse'
 import type { NowPlaying, PulseGate, PulseMode, PulseView, WebTrack } from './dev/pulse'
+import { pulseRow } from './render/pulse'
 import { agentCard, agentsChip, agentsPane, taskNotificationRow } from './render/agents'
 import { burnRate, costBurn, costRateText, burnChipData, pushSample } from './dev/burn'
 import type { CostSample, UsageSample } from './dev/burn'
@@ -428,7 +429,7 @@ async function pulseCommand($: EngineInterface, arg: string): Promise<string> {
     if (pulseMode === 'off') return 'pulse is off in the plugin options (Music pulse in /config).'
     pulsePaused = arg === 'off'
     await stepPulse($)
-    return `pulse ${pulsePaused ? 'paused' : 'on'}.`
+    return `music pulse ${pulsePaused ? 'off' : 'on'} (the band is separate: /lumen band).`
   }
   pulseLive.helper = places.home !== '' && (await $.fs.exists(pulseBin(places.home)))
   return pulseStatus({ mode: pulseMode, hidden: pulsePaused, helper: pulseLive.helper, bin: pulseBin(places.home), running: pulseLive.running, playing: pulseLive.playing, candidate: pulseLive.candidate, error: pulseLive.error, automationNote: pulseLive.note })
@@ -1051,7 +1052,19 @@ export const register: Register = async (on, options) => {
   }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    if (!options.band || e.props.hasSurvey || (await read($, bandHidden))) return next(e)
+    if (e.props.hasSurvey) return next(e)
+    if (!options.band || (await read($, bandHidden))) {
+      const ctx = await ctxFor($, e, e.props.bodyColumns)
+      const view = await pulseView($, e, ctx)
+      if (!view) return next(e)
+      const { Box } = ctx.el
+      return (
+        <Box flexDirection="column">
+          {await next(e)}
+          {asElement(pulseRow(view, ctx), ctx)}
+        </Box>
+      )
+    }
     const usage = await $.session.usage()
     const now = await $.clock.now()
     const status = await read($, git)

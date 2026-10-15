@@ -89,7 +89,7 @@ To keep the plugin but fall back to Claude Code's own renderer, set the `enabled
 
 ## What's new in 0.4
 
-- **Music pulse** — a thin spectrum row in the band, synced to the audio you are listening to: `♪ Song — Artist  ▂▅▇█▆▃▂…  1:23 / 3:45`. It appears while Spotify, Music or YouTube (in a browser) is playing and disappears when it stops. See [Music pulse](#music-pulse).
+- **Music pulse** — a thin spectrum row in the band, synced to the audio you are listening to: `♪ Song — Artist  ▂▅▇█▆▃▂…  1:23 / 3:45`. It appears while Spotify, Music or YouTube (in a browser) is playing and disappears when it stops. It has its own switch (`pulse` option, `/lumen pulse off|on`), separate from the band: it still shows with the band off. See [Music pulse](#music-pulse).
 - **Agents off** — `/lumen agents off` (or the `agents` option) leaves Claude Code's own agent rows: no agent cards, band chip, spinner agent count or Agents pane. `/lumen agents on` brings them back.
 
 ## What's new in 0.3
@@ -177,7 +177,7 @@ Type these inside Claude Code. `/lumen` with no arguments prints the command lis
 | `/lumen demo` | Draw every element lumen supports |
 | `/lumen agents` | Agents pane: running, done and failed subagents with type, time, tokens and report |
 | `/lumen agents off` / `on` | Hide or bring back agent cards, the band chip, spinner agent count and the Agents pane for this session |
-| `/lumen pulse` | Music pulse status; `setup` builds the helper, `off` / `on` pause or resume |
+| `/lumen pulse` | Music pulse status; `setup` builds the helper, `off` / `on` turn it off or on for this session (independent of `/lumen band`) |
 | `/lumen outline` | Open the outline pane: turns, code blocks, files touched |
 | `/lumen search [text]` | Open the search pane, optionally with a query; supports bookmarks |
 | `/lumen setup` | Detect your terminal and report color, graphics, mouse, tmux and clipboard, with fix-its |

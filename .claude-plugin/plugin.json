@@ -1,6 +1,6 @@
 {
   "name": "lumen",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "description": "A richer Claude Code renderer and developer cockpit: themed markdown, diagrams and charts, usage band, outline pane and dev cards.",
   "author": {
     "name": "Duy Nguyen"
@@ -65,7 +65,7 @@
     "pulse": {
       "type": "string",
       "title": "Music pulse",
-      "description": "A live spectrum row in the band. auto: while Spotify or Music is playing, or a YouTube / YouTube Music tab is open in a browser and audio is loud. always: whenever system audio is loud (keeps the audio tap running). off: never. Needs /lumen pulse setup for live bars.",
+      "description": "A live music spectrum above the prompt, independent of the cockpit band (it shows even with band off or /lumen band hidden). auto: while Spotify or Music is playing, or a YouTube / YouTube Music tab is open in a browser and audio is loud. always: whenever system audio is loud (keeps the audio tap running). off: never. Needs /lumen pulse setup for live bars.",
       "default": "auto",
       "options": [
         "off",
