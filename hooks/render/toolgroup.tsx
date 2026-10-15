@@ -33,21 +33,33 @@ export type Seg = { text: string; kind: SegKind }
 
 export type LabelMode = 'full' | 'quiet'
 
-const GROUPS: [RegExp, string, string][] = [
-  [/^(Bash|PowerShell)$/, 'ran', 'command'],
-  [/^Read$/, 'read', 'file'],
-  [/^(Write|Edit|MultiEdit|NotebookEdit)$/, 'edited', 'file'],
-  [/^(Grep|Glob|LS)$/, 'searched', 'pattern'],
-  [/^WebFetch$/, 'fetched', 'page'],
-  [/^WebSearch$/, 'searched the web', 'time'],
-  [/^(Agent|Task)$/, 'delegated', 'task'],
-  [/^Skill$/, 'loaded', 'skill'],
-  [/^(TodoWrite|TaskCreate|TaskUpdate)$/, 'updated', 'task list'],
-]
+type ToolInfo = { label?: string; tally?: readonly [verb: string, noun: string] }
 
-const VERBS: Record<string, string> = {
-  Bash: 'Ran', PowerShell: 'Ran', Read: 'Read', Write: 'Wrote', Edit: 'Edited', MultiEdit: 'Edited', NotebookEdit: 'Edited',
-  Grep: 'Searched', Glob: 'Listed', LS: 'Listed', WebFetch: 'Fetched', WebSearch: 'Searched the web for', Agent: 'Delegated', Task: 'Delegated', Skill: 'Loaded skill',
+const SHELL: ToolInfo = { label: 'Ran', tally: ['ran', 'command'] }
+const EDIT: ToolInfo = { label: 'Edited', tally: ['edited', 'file'] }
+const FIND: ToolInfo = { tally: ['searched', 'pattern'] }
+const TODO: ToolInfo = { tally: ['updated', 'task list'] }
+const DELEGATE: ToolInfo = { label: 'Delegated', tally: ['delegated', 'task'] }
+
+const TOOL_INFO: Record<string, ToolInfo> = {
+  Bash: SHELL,
+  PowerShell: SHELL,
+  Read: { label: 'Read', tally: ['read', 'file'] },
+  Write: { ...EDIT, label: 'Wrote' },
+  Edit: EDIT,
+  MultiEdit: EDIT,
+  NotebookEdit: EDIT,
+  Grep: { ...FIND, label: 'Searched' },
+  Glob: { ...FIND, label: 'Listed' },
+  LS: { ...FIND, label: 'Listed' },
+  WebFetch: { label: 'Fetched', tally: ['fetched', 'page'] },
+  WebSearch: { label: 'Searched the web for', tally: ['searched the web', 'time'] },
+  Agent: DELEGATE,
+  Task: DELEGATE,
+  Skill: { label: 'Loaded skill', tally: ['loaded', 'skill'] },
+  TodoWrite: TODO,
+  TaskCreate: TODO,
+  TaskUpdate: TODO,
 }
 
 export const TARGETS = ['command', 'file_path', 'notebook_path', 'path', 'pattern', 'url', 'query', 'description', 'skill', 'prompt'] as const
@@ -71,32 +83,38 @@ export const LEGACY_TOOLS: ReadonlySet<string> = new Set(['Grep', 'Glob', 'LS', 
 
 type SummaryCall = { tool: string; input?: unknown; isErrored?: boolean }
 
-type Entry = { verb: string; noun: string; n: number } | { browse: SummaryCall[] }
+type Tally = { verb: string; noun: string; count: number }
+
+type Bucket = Tally | { browsing: SummaryCall[] }
+
+const tallyFor = (tool: string): [string, string] => {
+  const known = TOOL_INFO[tool]?.tally
+  return known ? [known[0], known[1]] : ['used', mcpName(tool) ?? tool]
+}
 
 export const groupSummary = (calls: readonly SummaryCall[]): string => {
-  const entries: Entry[] = []
-  const index = new Map<string, { verb: string; noun: string; n: number }>()
+  const buckets: Bucket[] = []
+  const byKey = new Map<string, Tally>()
   for (const call of calls) {
+    const tail = buckets[buckets.length - 1]
     if (isBrowserTool(call.tool)) {
-      const last = entries[entries.length - 1]
-      if (last !== undefined && 'browse' in last) last.browse.push(call)
-      else entries.push({ browse: [call] })
+      if (tail && 'browsing' in tail) tail.browsing.push(call)
+      else buckets.push({ browsing: [call] })
       continue
     }
-    const hit = GROUPS.find(([re]) => re.test(call.tool))
-    const verb = hit ? hit[1] : 'used'
-    const noun = hit ? hit[2] : mcpName(call.tool) ?? call.tool
-    const key = `${verb}\u0000${noun}`
-    const prev = index.get(key)
-    if (prev) prev.n += 1
+    const [verb, noun] = tallyFor(call.tool)
+    const key = `${verb}|${noun}`
+    const seen = byKey.get(key)
+    if (seen) seen.count++
     else {
-      const fresh = { verb, noun, n: 1 }
-      index.set(key, fresh)
-      entries.push(fresh)
+      const tally = { verb, noun, count: 1 }
+      byKey.set(key, tally)
+      buckets.push(tally)
     }
   }
-  const text = entries.map(e => ('browse' in e ? browserRunText(e.browse).replace(/^Browsed/, 'browsed') : `${e.verb} ${e.n} ${pluralize(e.noun, e.n)}`)).join(', ')
-  return text.charAt(0).toUpperCase() + text.slice(1)
+  const parts = buckets.map(b => ('browsing' in b ? browserRunText(b.browsing).replace(/^Browsed/, 'browsed') : `${b.verb} ${b.count} ${pluralize(b.noun, b.count)}`))
+  const joined = parts.join(', ')
+  return joined.slice(0, 1).toUpperCase() + joined.slice(1)
 }
 
 const field = (input: unknown, keys: readonly string[]): { key: string; value: string } | undefined => {
@@ -125,7 +143,12 @@ const firstLine = (raw: string): { head: string; more: string } => {
 
 const isShellTool = (tool: string): boolean => tool === 'Bash' || tool === 'PowerShell'
 
-const verbOf = (tool: string): string => VERBS[tool] ?? (mcpName(tool) ? `Used ${mcpName(tool)}` : tool)
+const verbOf = (tool: string): string => {
+  const label = TOOL_INFO[tool]?.label
+  if (label !== undefined) return label
+  const mcp = mcpName(tool)
+  return mcp === null ? tool : `Used ${mcp}`
+}
 
 const withMarker = (segs: Seg[], more: string): Seg[] => (more === '' ? segs : [...segs, { text: more, kind: 'plain' }])
 
@@ -143,8 +166,7 @@ const quietShellSegs = (call: ToolCallLike, places: Places): Seg[] => {
   const where = cwdSeg(cwd, places)
   const plain = call.tool === 'Bash' ? describeShell(command, places) : undefined
   if (plain !== undefined) {
-    const at = plain.indexOf(' ')
-    return [...(at < 0 ? [{ text: plain, kind: 'verb' as const }] : [{ text: plain.slice(0, at), kind: 'verb' as const }, { text: plain.slice(at), kind: 'plain' as const }]), ...where]
+    return [...splitVerb(plain), ...where]
   }
   const description = one(call.input, 'description')
   if (description === undefined) return fullShellSegs(raw, places)
@@ -159,9 +181,10 @@ const fullShellSegs = (raw: string, places: Places): Seg[] => {
   return withMarkerAt([{ text: 'Ran', kind: 'verb' }, { text: ` ${shortenPaths(c.head, places)}`, kind: 'command' }], cwdSeg(cwd, places), c.more)
 }
 
-const say = (text: string): Seg[] => {
-  const at = text.indexOf(' ')
-  return at < 0 ? [{ text, kind: 'verb' }] : [{ text: text.slice(0, at), kind: 'verb' }, { text: text.slice(at), kind: 'plain' }]
+const splitVerb = (text: string): Seg[] => {
+  const gap = text.indexOf(' ')
+  if (gap < 0) return [{ text, kind: 'verb' }]
+  return [{ text: text.slice(0, gap), kind: 'verb' }, { text: text.slice(gap), kind: 'plain' }]
 }
 
 const clip = (text: string, max: number): string => {
@@ -187,70 +210,78 @@ const LSP_VERBS: Record<string, string> = {
 
 const statusWord = (s: string | undefined): string => (s === 'in_progress' ? 'in progress' : s ?? 'updated')
 
-const toolSegs = (tool: string, input: unknown, places: Places): Seg[] | null => {
-  if (tool === 'LSP') {
-    const op = one(input, 'operation') ?? ''
-    const path = one(input, 'filePath')
-    if (op === 'workspaceSymbol') return say(`Searched symbols for "${clip(one(input, 'query') ?? '', 40)}"`)
-    if (path === undefined) return say(LSP_VERBS[op] ?? 'Queried language server')
-    if (op === 'documentSymbol') return [{ text: 'Listed', kind: 'verb' }, { text: ' symbols in ', kind: 'plain' }, { text: shortPath(path, places), kind: 'path' }]
-    const line = num(input, 'line')
-    const col = num(input, 'character')
-    const at = line === undefined ? '' : `:${line}${col === undefined ? '' : `:${col}`}`
-    const verb = LSP_VERBS[op] ?? 'Queried'
-    const at1 = verb.indexOf(' ')
-    return [{ text: verb.slice(0, at1), kind: 'verb' }, { text: `${verb.slice(at1)} `, kind: 'plain' }, { text: `${shortPath(path, places)}${at}`, kind: 'path' }]
-  }
-  if (tool === 'Monitor') {
-    const d = clip(one(input, 'description') ?? 'a process', 60)
-    const ms = num(input, 'timeout_ms')
-    return say(`Watching ${d}${ms === undefined ? '' : ` for up to ${duration(ms / 1000)}`}`)
-  }
-  if (tool === 'EnterWorktree') return say(`Entered worktree ${clip(one(input, 'name') ?? one(input, 'path') ?? '', 40)}`.trimEnd())
-  if (tool === 'ExitWorktree') return say(one(input, 'action') === 'remove' ? 'Left worktree (removed)' : 'Left worktree')
-  if (tool === 'ToolSearch') {
-    const q = one(input, 'query') ?? ''
-    if (q.startsWith('select:')) {
-      const n = q.slice(7).split(',').filter(x => x.trim() !== '').length
-      return say(`Loaded ${n} tool${n === 1 ? '' : 's'}`)
-    }
-    return say(`Searched tools for "${clip(q, 40)}"`)
-  }
-  if (tool === 'CronCreate') return say(`Scheduled ${one(input, 'cron') ?? 'a prompt'}${raw(input, 'recurring') === false ? ' once' : ''}`)
-  if (tool === 'ScheduleWakeup') {
-    if (raw(input, 'stop') === true) return say('Stopped wakeup loop')
-    const s = num(input, 'delaySeconds')
-    const reason = one(input, 'reason')
-    return say(`Scheduled wakeup${s === undefined ? '' : ` in ${duration(s)}`}${reason === undefined ? '' : ` · ${clip(reason, 50)}`}`)
-  }
-  if (tool === 'TaskCreate') return [{ text: 'Task:', kind: 'verb' }, { text: ` ${clip(one(input, 'subject') ?? 'new', 60)} → pending`, kind: 'plain' }]
-  if (tool === 'TaskUpdate') {
-    const subject = one(input, 'subject') ?? (one(input, 'taskId') === undefined ? 'task' : `#${one(input, 'taskId')}`)
-    return [{ text: 'Task:', kind: 'verb' }, { text: ` ${clip(subject, 60)} → ${statusWord(one(input, 'status'))}`, kind: 'plain' }]
-  }
-  if (tool === 'TaskStop') return [{ text: 'Task:', kind: 'verb' }, { text: ` ${one(input, 'task_id') ?? one(input, 'shell_id') ?? 'task'} → stopped`, kind: 'plain' }]
-  if (tool === 'SendMessage') {
-    const to = raw(input, 'to')
-    return say(`Messaged ${typeof to === 'string' && to.trim() !== '' ? clip(to, 40) : 'agent'}`)
-  }
-  if (tool === 'ListAgents') return say('Listed agents')
-  if (tool === 'Workflow') return say(`Ran workflow ${clip(one(input, 'name') ?? one(input, 'title') ?? one(input, 'scriptPath') ?? '', 50)}`.trimEnd())
-  if (tool === 'AskUserQuestion') {
-    const qs = raw(input, 'questions')
-    const n = Array.isArray(qs) ? qs.length : 1
-    return say(`Asked ${n} question${n === 1 ? '' : 's'}`)
-  }
-  if (tool === 'ExitPlanMode') return say('Proposed a plan')
-  if (tool === 'EnterPlanMode') return say('Entered plan mode')
-  if (tool === 'PushNotification') return say(`Sent notification${one(input, 'message') === undefined ? '' : `: ${clip(one(input, 'message')!, 50)}`}`)
-  if (tool === 'RemoteTrigger') return say(`Remote trigger ${one(input, 'action') ?? 'call'}`)
-  if (tool === 'Artifact') {
-    const action = one(input, 'action')
-    return say(action === undefined || action === 'publish' ? 'Published artifact' : `Artifact ${action}`)
-  }
-  if (tool === 'StructuredOutput') return say('Returned structured output')
-  return null
+type Describe = (input: unknown, places: Places) => Seg[]
+
+const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
+
+const taskLine = (rest: string): Seg[] => [{ text: 'Task:', kind: 'verb' }, { text: ` ${rest}`, kind: 'plain' }]
+
+const lspSegs: Describe = (input, places) => {
+  const op = one(input, 'operation') ?? ''
+  const path = one(input, 'filePath')
+  if (op === 'workspaceSymbol') return splitVerb(`Searched symbols for "${clip(one(input, 'query') ?? '', 40)}"`)
+  if (path === undefined) return splitVerb(LSP_VERBS[op] ?? 'Queried language server')
+  const file = shortPath(path, places)
+  if (op === 'documentSymbol') return [{ text: 'Listed', kind: 'verb' }, { text: ' symbols in ', kind: 'plain' }, { text: file, kind: 'path' }]
+  const line = num(input, 'line')
+  const col = num(input, 'character')
+  const pos = line === undefined ? '' : col === undefined ? `:${line}` : `:${line}:${col}`
+  const [head, ...tailWords] = (LSP_VERBS[op] ?? 'Queried').split(' ')
+  return [{ text: head!, kind: 'verb' }, { text: `${tailWords.length > 0 ? ' ' : ''}${tailWords.join(' ')} `, kind: 'plain' }, { text: file + pos, kind: 'path' }]
 }
+
+const SPECIAL: Record<string, Describe> = {
+  LSP: lspSegs,
+  Monitor: input => {
+    const ms = num(input, 'timeout_ms')
+    return splitVerb(`Watching ${clip(one(input, 'description') ?? 'a process', 60)}${ms === undefined ? '' : ` for up to ${duration(ms / 1000)}`}`)
+  },
+  EnterWorktree: input => splitVerb(`Entered worktree ${clip(one(input, 'name') ?? one(input, 'path') ?? '', 40)}`.trimEnd()),
+  ExitWorktree: input => splitVerb(one(input, 'action') === 'remove' ? 'Left worktree (removed)' : 'Left worktree'),
+  ToolSearch: input => {
+    const q = one(input, 'query') ?? ''
+    if (!q.startsWith('select:')) return splitVerb(`Searched tools for "${clip(q, 40)}"`)
+    return splitVerb(`Loaded ${plural(q.slice(7).split(',').filter(x => x.trim() !== '').length, 'tool')}`)
+  },
+  CronCreate: input => splitVerb(`Scheduled ${one(input, 'cron') ?? 'a prompt'}${raw(input, 'recurring') === false ? ' once' : ''}`),
+  ScheduleWakeup: input => {
+    if (raw(input, 'stop') === true) return splitVerb('Stopped wakeup loop')
+    const secs = num(input, 'delaySeconds')
+    const why = one(input, 'reason')
+    return splitVerb(`Scheduled wakeup${secs === undefined ? '' : ` in ${duration(secs)}`}${why === undefined ? '' : ` · ${clip(why, 50)}`}`)
+  },
+  TaskCreate: input => taskLine(`${clip(one(input, 'subject') ?? 'new', 60)} → pending`),
+  TaskUpdate: input => {
+    const id = one(input, 'taskId')
+    const name = one(input, 'subject') ?? (id === undefined ? 'task' : `#${id}`)
+    return taskLine(`${clip(name, 60)} → ${statusWord(one(input, 'status'))}`)
+  },
+  TaskStop: input => taskLine(`${one(input, 'task_id') ?? one(input, 'shell_id') ?? 'task'} → stopped`),
+  SendMessage: input => {
+    const to = raw(input, 'to')
+    return splitVerb(`Messaged ${typeof to === 'string' && to.trim() !== '' ? clip(to, 40) : 'agent'}`)
+  },
+  ListAgents: () => splitVerb('Listed agents'),
+  Workflow: input => splitVerb(`Ran workflow ${clip(one(input, 'name') ?? one(input, 'title') ?? one(input, 'scriptPath') ?? '', 50)}`.trimEnd()),
+  AskUserQuestion: input => {
+    const qs = raw(input, 'questions')
+    return splitVerb(`Asked ${plural(Array.isArray(qs) ? qs.length : 1, 'question')}`)
+  },
+  ExitPlanMode: () => splitVerb('Proposed a plan'),
+  EnterPlanMode: () => splitVerb('Entered plan mode'),
+  PushNotification: input => {
+    const msg = one(input, 'message')
+    return splitVerb(`Sent notification${msg === undefined ? '' : `: ${clip(msg, 50)}`}`)
+  },
+  RemoteTrigger: input => splitVerb(`Remote trigger ${one(input, 'action') ?? 'call'}`),
+  Artifact: input => {
+    const action = one(input, 'action')
+    return splitVerb(action === undefined || action === 'publish' ? 'Published artifact' : `Artifact ${action}`)
+  },
+  StructuredOutput: () => splitVerb('Returned structured output'),
+}
+
+const toolSegs = (tool: string, input: unknown, places: Places): Seg[] | null => SPECIAL[tool]?.(input, places) ?? null
 
 export const callSegments = (call: { tool: string; input: unknown }, placesIn: PlacesLike, mode: LabelMode = 'full'): Seg[] => {
   const places = placesOf(placesIn)
@@ -261,7 +292,7 @@ export const callSegments = (call: { tool: string; input: unknown }, placesIn: P
     return command === undefined ? [{ text: verbOf(tool), kind: 'verb' }] : fullShellSegs(command, places)
   }
   const browser = browserLabel(tool, input)
-  if (browser !== null) return say(browser)
+  if (browser !== null) return splitVerb(browser)
   const special = toolSegs(tool, input, places)
   if (special !== null) return special
   const verb: Seg = { text: verbOf(tool), kind: 'verb' }

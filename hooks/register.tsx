@@ -51,8 +51,8 @@ const git = atom({ plugin: 'lumen', key: 'git' } as const, null as BranchStatus 
 const files = atom({ plugin: 'lumen', key: 'files' } as const, [] as OutlineFile[])
 const searchQuery = atom({ plugin: 'lumen', key: 'searchQuery' } as const, '')
 const bookmarks = atom({ plugin: 'lumen', key: 'bookmarks' } as const, [] as Bookmark[])
-const sent = atom({ plugin: 'lumen', key: 'sent' } as const, [] as { text: string; at: number }[])
-const turnEnds = atom({ plugin: 'lumen', key: 'turnEnds' } as const, [] as { durationMs: number; at: number }[])
+const promptLog = atom({ plugin: 'lumen', key: 'promptLog' } as const, [] as { text: string; at: number }[])
+const turnLog = atom({ plugin: 'lumen', key: 'turnLog' } as const, [] as { durationMs: number; at: number }[])
 const agents = atom({ plugin: 'lumen', key: 'agents' } as const, [] as unknown[])
 const notice = atom({ plugin: 'lumen', key: 'notice' } as const, null as { text: string; level: 'success' | 'warning' | 'danger'; until: number } | null)
 const turnNotes = atom({ plugin: 'lumen', key: 'turnNotes' } as const, [] as { durationMs: number; summary: string; changes?: TurnChange[] }[])
@@ -105,7 +105,10 @@ const asElement = (node: RenderNode, ctx: RenderCtx): RenderElement => {
   return <Text>{node}</Text>
 }
 
-const columnsOf = (viewport?: { columns?: number }) => Math.max(20, (viewport?.columns ?? 100) - 4)
+const usableWidth = (viewport?: { columns?: number }): number => {
+  const total = viewport?.columns ?? 100
+  return total - 4 < 20 ? 20 : total - 4
+}
 
 let theme: ResolvedTheme = resolveTheme({ name: '', env: {} })
 let lastPercent = 0
@@ -153,16 +156,18 @@ const pulseLive = {
 let toolStyle: ToolStyle = 'chat'
 let renderStyle: RenderStyle = DEFAULT_STYLE
 let clockMode: 'off' | '24h' | '12h' = 'off'
-const expandedCalls = new Set<string>()
+const openCalls = new Set<string>()
 
 const markExpanded = (id: string) => {
-  expandedCalls.delete(id)
-  expandedCalls.add(id)
-  if (expandedCalls.size > 500) expandedCalls.delete(expandedCalls.values().next().value!)
+  openCalls.delete(id)
+  openCalls.add(id)
+  if (openCalls.size > 500) openCalls.delete(openCalls.values().next().value!)
 }
 
-const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
-  typeof value === 'string' && (allowed as readonly string[]).includes(value) ? (value as T) : fallback
+const oneOf = <T extends string>(value: unknown, choices: readonly T[], otherwise: T): T => {
+  const found = choices.find(c => c === value)
+  return found ?? otherwise
+}
 let themeEnv: Parameters<typeof resolveTheme>[0]['env'] = {}
 const callInputs = new Map<string, unknown>()
 
@@ -194,7 +199,7 @@ const copy = async ($: EngineInterface, text: string, surface?: RenderSurface) =
   $.ui.toast(result.isCopied ? '⧉ Copied' : `✕ Copy failed: ${result.reason}`)
 }
 
-const ctxFor = async ($: EngineInterface, e: { surface: RenderSurface; component: string; requestId: string; viewport?: { columns?: number } }, columns = columnsOf(e.viewport)): Promise<RenderCtx> => {
+const ctxFor = async ($: EngineInterface, e: { surface: RenderSurface; component: string; requestId: string; viewport?: { columns?: number } }, columns = usableWidth(e.viewport)): Promise<RenderCtx> => {
   const open = new Set(await read($, expanded))
   return {
     el: $.ui.resolve(e as Parameters<EngineInterface['ui']['resolve']>[0]),
@@ -473,13 +478,13 @@ async function showNotice($: EngineInterface, text: string, level: 'success' | '
   $.clock.after(8100, () => void update($, notice, n => (n && n.until <= until ? null : n)))
 }
 
-async function firstDrawn($: EngineInterface, id: string): Promise<number> {
-  const ref = { plugin: 'lumen', key: 'drawn', id } as const
-  const { value } = await $.state.get(ref)
-  if (value !== undefined) return value
-  const now = await $.clock.now()
-  $.clock.after(0, () => void $.state.set(ref, now, { ifVersion: 0 }))
-  return now
+async function firstDrawnAt($: EngineInterface, id: string): Promise<number> {
+  const slot = { plugin: 'lumen', key: 'drawn', id } as const
+  const stored = (await $.state.get(slot)).value
+  if (stored !== undefined) return stored
+  const stamp = await $.clock.now()
+  $.clock.after(0, () => void $.state.set(slot, stamp, { ifVersion: 0 }))
+  return stamp
 }
 
 async function refreshPlaces($: EngineInterface) {
@@ -556,22 +561,22 @@ export const register: Register = async (on, options) => {
   isLinear = options.linear === true
   graphicsOn = options.graphics !== 'text'
   agentsOptionOff = options.agents === false
-  pulseMode = pick(options.music, ['off', 'auto', 'always'] as const, 'auto')
-  musicSize = pick(options.musicSize, ['small', 'medium', 'large'] as const, 'small')
-  musicPosition = pick(options.musicPosition, ['bottom', 'top', 'left', 'right'] as const, 'bottom')
+  pulseMode = oneOf(options.music, ['off', 'auto', 'always'] as const, 'auto')
+  musicSize = oneOf(options.musicSize, ['small', 'medium', 'large'] as const, 'small')
+  musicPosition = oneOf(options.musicPosition, ['bottom', 'top', 'left', 'right'] as const, 'bottom')
   themeOverrides = overridesFromOptions(options as Record<string, unknown>)
-  toolStyle = pick(options.toolStyle, ['chat', 'tree-dim', 'tree-bold', 'classic'] as const, 'chat')
-  clockMode = pick(options.clock, ['off', '24h', '12h'] as const, 'off')
+  toolStyle = oneOf(options.toolStyle, ['chat', 'tree-dim', 'tree-bold', 'classic'] as const, 'chat')
+  clockMode = oneOf(options.clock, ['off', '24h', '12h'] as const, 'off')
   renderStyle = {
-    headingStyle: pick(options.headingStyle, ['banner', 'bold', 'underline', 'uppercase'] as const, 'banner'),
-    tableStyle: pick(options.tableStyle, ['box', 'rules', 'grid', 'minimal'] as const, 'box'),
-    taskStyle: pick(options.taskStyle, ['checks', 'ticks', 'box', 'progress'] as const, 'checks'),
+    headingStyle: oneOf(options.headingStyle, ['banner', 'bold', 'underline', 'uppercase'] as const, 'banner'),
+    tableStyle: oneOf(options.tableStyle, ['box', 'rules', 'grid', 'minimal'] as const, 'box'),
+    taskStyle: oneOf(options.taskStyle, ['checks', 'ticks', 'box', 'progress'] as const, 'checks'),
     highlightNumbers: options.highlightNumbers !== false,
     highlightPaths: options.highlightPaths !== false,
     copyButtons: options.copyButtons !== false,
     mermaid: options.mermaid !== false,
     mermaidAscii: options.mermaidAscii === true,
-    codeHighlight: pick(options.codeHighlight, ['lumen', 'engine'] as const, 'lumen'),
+    codeHighlight: oneOf(options.codeHighlight, ['lumen', 'engine'] as const, 'lumen'),
   }
 
   lastPercent = 0
@@ -755,7 +760,7 @@ export const register: Register = async (on, options) => {
       turnStart = await $.clock.now()
       if (clockMode !== 'off') {
         const at = turnStart
-        await update($, sent, list => withRecord(list, { text: promptKey(e.text), at }))
+        await update($, promptLog, log => withRecord(log, { text: promptKey(e.text), at }))
       }
       acc = { edits: new Map(), commands: [], tests: null, costAtStart: (await $.session.usage()).cost?.usd ?? null }
     }
@@ -830,7 +835,7 @@ export const register: Register = async (on, options) => {
     }
     if (clockMode !== 'off') {
       const at = await $.clock.now()
-      await update($, turnEnds, list => withRecord(list, { durationMs: e.durationMs, at }))
+      await update($, turnLog, log => withRecord(log, { durationMs: e.durationMs, at }))
     }
     if (e.durationMs >= 60000 && turnStart > 0) {
       const text = `✓ Turn done · ${formatDuration(e.durationMs)}`
@@ -908,7 +913,7 @@ export const register: Register = async (on, options) => {
     if (isLinear || e.props.isExpanded || !own || e.props.text.trim() === '') return next(e)
     let time: string | undefined
     if (clockMode !== 'off') {
-      const at = sentAt(await read($, sent), e.props.text, await firstDrawn($, e.requestId))
+      const at = sentAt(await read($, promptLog), e.props.text, await firstDrawnAt($, e.requestId))
       if (at !== undefined) time = clockText(at, await $.clock.now(), clockMode)
     }
     if (style === 'off') return time === undefined ? next(e) : next({ ...e, props: { ...e.props, text: `[${time}] ${e.props.text}` } })
@@ -923,7 +928,7 @@ export const register: Register = async (on, options) => {
     void input
     const command = tool === 'Bash' ? (e.props.input as { command?: unknown } | null)?.command : undefined
     const dangers = typeof command === 'string' ? dangerOf(command) : []
-    const compact = options.toolRows !== false && !isLinear && !expandedCalls.has(e.props.tool_use_id)
+    const compact = options.toolRows !== false && !isLinear && !openCalls.has(e.props.tool_use_id)
     if (dangers.length === 0 && !compact) return next(e)
     if (compact) await refreshPlaces($)
     const ctx = await ctxFor($, e)
@@ -1000,7 +1005,7 @@ export const register: Register = async (on, options) => {
         return asElement(failureRow(f, ctx, toolStyle), ctx)
       }
     }
-    if (tool === 'Bash' && expandedCalls.has(id) && typeof input.command === 'string' && !isLinear) {
+    if (tool === 'Bash' && openCalls.has(id) && typeof input.command === 'string' && !isLinear) {
       const ctx = await ctxFor($, e)
       return asElement(expandedShell(input.command, e.props.output, ctx), ctx)
     }
@@ -1066,7 +1071,7 @@ export const register: Register = async (on, options) => {
     const summary = matchNote(notes.map(n => ({ durationMs: n.durationMs, text: n.summary })), e.props.durationMs) ?? ''
     let time: string | undefined
     if (clockMode !== 'off') {
-      const at = endedAt(await read($, turnEnds), e.props.durationMs, await firstDrawn($, e.requestId))
+      const at = endedAt(await read($, turnLog), e.props.durationMs, await firstDrawnAt($, e.requestId))
       if (at !== undefined) time = clockText(at, await $.clock.now(), clockMode)
     }
     const ctx = await ctxFor($, e)

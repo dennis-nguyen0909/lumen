@@ -14,8 +14,6 @@ A richer Claude Code renderer and developer cockpit: themed markdown, diagrams a
 - 18 themes, including colorblind-safe palettes, a screen-reader mode and `NO_COLOR` support.
 - No runtime dependencies. Libraries are vendored into `hooks/vendor`.
 
-lumen is the successor to [prismantis](https://github.com/NahumLitvin/prismantis), whose ideas and build patches it adapts (MIT). It reaches parity with prismantis and adds the cockpit, search, export and dev cards.
-
 ## Install
 
 lumen needs Claude Code 2.1.287 or later.
@@ -313,11 +311,7 @@ Run `/lumen setup` any time to see what lumen detected.
 
 **A diagram shows as a numbered list of steps.** It is too wide for the terminal. Widen the window, shorten labels, or read the steps; the note above the list says how many columns it needs.
 
-**I see prismantis and lumen both active.** Two mods drawing the same reply conflict. Disable one:
-
-```text
-claude plugin disable prismantis@prismantis
-```
+**Replies look doubled or flicker.** Another mod that redraws replies is enabled next to lumen. Two mods drawing the same reply conflict; disable one with `claude plugin disable <name>@<marketplace>` (`claude plugin list` shows them).
 
 **Copy buttons do nothing.** The mouse may be disabled (`CLAUDE_CODE_DISABLE_MOUSE=1`). Use `/lumen copy` or `/lumen copy code`.
 
@@ -356,4 +350,4 @@ To refresh the README screenshots, run `bun run preview:build`, then screenshot 
 
 ## Credits and license
 
-MIT. lumen builds on prismantis (ideas and build patches, MIT), [beautiful-mermaid](https://github.com/lukilabs/beautiful-mermaid), mdast-util-from-markdown with GFM and math extensions, and micromark. Theme palettes come from Catppuccin, Tokyo Night, Dracula, Nord, Gruvbox, GitHub Primer, Rosé Pine, Everforest, One Dark, Solarized and Okabe-Ito. See `docs/THIRD_PARTY_NOTICES.md` for full notices.
+MIT. lumen bundles [beautiful-mermaid](https://github.com/lukilabs/beautiful-mermaid), mdast-util-from-markdown with GFM and math extensions, and micromark. Theme palettes come from Catppuccin, Tokyo Night, Dracula, Nord, Gruvbox, GitHub Primer, Rosé Pine, Everforest, One Dark, Solarized and Okabe-Ito. See `docs/THIRD_PARTY_NOTICES.md` for full notices.

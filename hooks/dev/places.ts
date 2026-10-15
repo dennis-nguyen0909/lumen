@@ -30,7 +30,9 @@ export const compactPath = (path: string): string => {
   if (!(path.startsWith('/') || path.startsWith('~/') || isDrive(path))) return path
   const parts = path.split('/')
   if (parts.length <= SEGMENT_LIMIT) return path
-  return [...parts.slice(0, 3), '…', ...parts.slice(-2)].join('/')
+  const head = parts.slice(0, 3)
+  const tail = parts.slice(parts.length - 2)
+  return head.concat('…', tail).join('/')
 }
 
 export const shortPath = (path: string, places: Places): string => {

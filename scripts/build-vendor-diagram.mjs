@@ -1,41 +1,69 @@
 import { build } from 'esbuild'
 import { readFileSync } from 'node:fs'
-
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-process.chdir(dirname(dirname(fileURLToPath(import.meta.url))))
-const bundledPackages = new Set()
-const track = result => {
-  for (const input of Object.keys(result.metafile.inputs)) {
-    const match = /node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(input)
-    if (match) bundledPackages.add(match[1])
-  }
-}
 
-const XYCHART = /beautiful-mermaid\/src\/ascii\/xychart\.ts$/
-const SIZE = ['const PLOT_WIDTH = 60', 'const PLOT_HEIGHT = 20']
-const CANVAS = /beautiful-mermaid\/src\/ascii\/canvas\.ts$/
-const CANVAS_ANCHOR = 'export function isJunctionChar('
-const CLEAR_LABEL_GAPS = `export function clearLabelGaps(canvas: Canvas, label: Canvas): void {
-  for (let y = 0; y < (label[0]?.length ?? 0); y++) {
-    const xs = label.map((col, x) => (col[y] !== ' ' ? x : -1)).filter(x => x >= 0)
-    if (xs.length === 0) continue
-    for (let x = xs[0]!; x <= xs[xs.length - 1]!; x++) {
-      if (label[x]![y] === ' ' && !isAlphanumeric(canvas[x]![y]!)) canvas[x]![y] = ' '
+process.chdir(dirname(dirname(fileURLToPath(import.meta.url))))
+
+const LIB = 'node_modules/beautiful-mermaid/src/ascii'
+
+const sizeSetter = `
+export function setChartSize(width: number, height: number): void {
+  PLOT_WIDTH = width
+  PLOT_HEIGHT = height
+}
+`
+
+const gapEraser = `
+function eraseLabelGaps(target: Canvas, labels: Canvas[]): void {
+  for (const label of labels) {
+    const rows = label[0]?.length ?? 0
+    for (let row = 0; row < rows; row++) {
+      let first = -1
+      let last = -1
+      for (let col = 0; col < label.length; col++) {
+        if (label[col]![row] === ' ') continue
+        if (first < 0) first = col
+        last = col
+      }
+      for (let col = first + 1; first >= 0 && col < last; col++) {
+        const hole = label[col]![row] === ' '
+        if (hole && !/^[a-zA-Z0-9]$/.test(target[col]![row]!)) target[col]![row] = ' '
+      }
     }
   }
 }
 `
-const DRAW = /beautiful-mermaid\/src\/ascii\/draw\.ts$/
-const DRAW_ANCHOR = '  graph.canvas = mergeCanvases(graph.canvas, zero, useAscii, ...labelCanvases)'
-const DRAW_IMPORT = 'import { mkCanvas, copyCanvas,'
 
-track(await build({
+const edits = {
+  [`${LIB}/xychart.ts`]: src => {
+    const consts = [...src.matchAll(/^const (PLOT_(?:WIDTH|HEIGHT)) = \d+$/gm)]
+    if (consts.length !== 2) throw new Error('xychart.ts: expected PLOT_WIDTH and PLOT_HEIGHT constants')
+    return src.replace(/^const (PLOT_(?:WIDTH|HEIGHT)) = (\d+)$/gm, 'let $1 = $2') + sizeSetter
+  },
+  [`${LIB}/draw.ts`]: src => {
+    const merge = /^( *)graph\.canvas = mergeCanvases\(graph\.canvas, zero, useAscii, \.\.\.labelCanvases\)$/m
+    if (!merge.test(src)) throw new Error('draw.ts: label canvas merge not found')
+    return src.replace(merge, (line, indent) => `${line}\n${indent}eraseLabelGaps(graph.canvas, labelCanvases)`) + gapEraser
+  },
+}
+
+const patchSources = {
+  name: 'patch-sources',
+  setup(api) {
+    api.onLoad({ filter: /beautiful-mermaid\/src\/ascii\/(xychart|draw)\.ts$/ }, args => {
+      const key = Object.keys(edits).find(k => args.path.endsWith(k.slice(k.indexOf('node_modules') + 'node_modules'.length)))
+      return { contents: edits[key](readFileSync(args.path, 'utf8')), loader: 'ts' }
+    })
+  },
+}
+
+const result = await build({
   metafile: true,
   stdin: {
     contents: [
-      "export { renderMermaidAscii } from './node_modules/beautiful-mermaid/src/ascii/index.ts'",
-      "export { setChartSize } from './node_modules/beautiful-mermaid/src/ascii/xychart.ts'",
+      `export { renderMermaidAscii } from './${LIB}/index.ts'`,
+      `export { setChartSize } from './${LIB}/xychart.ts'`,
     ].join('\n'),
     resolveDir: process.cwd(),
     loader: 'ts',
@@ -48,38 +76,16 @@ track(await build({
   minifyWhitespace: true,
   outfile: 'hooks/vendor/mermaid-text.js',
   legalComments: 'none',
-  plugins: [{
-    name: 'chart-size',
-    setup(api) {
-      api.onLoad({ filter: XYCHART }, args => {
-        let src = readFileSync(args.path, 'utf8')
-        for (const line of SIZE) {
-          if (!src.includes(line)) throw new Error(`xychart.ts no longer has "${line}"`)
-          src = src.replace(line, line.replace('const', 'let'))
-        }
-        src += '\nexport const setChartSize = (width: number, height: number) => { PLOT_WIDTH = width; PLOT_HEIGHT = height }\n'
-        return { contents: src, loader: 'ts' }
-      })
-      api.onLoad({ filter: CANVAS }, args => {
-        const src = readFileSync(args.path, 'utf8')
-        if (!src.includes(CANVAS_ANCHOR)) throw new Error('canvas.ts no longer has isJunctionChar')
-        return { contents: src.replace(CANVAS_ANCHOR, `${CLEAR_LABEL_GAPS}\n${CANVAS_ANCHOR}`), loader: 'ts' }
-      })
-      api.onLoad({ filter: DRAW }, args => {
-        const src = readFileSync(args.path, 'utf8')
-        if (!src.includes(DRAW_ANCHOR)) throw new Error('draw.ts no longer merges label canvases the same way')
-        if (!src.includes(DRAW_IMPORT)) throw new Error('draw.ts no longer imports from canvas.ts the same way')
-        const patched = src
-          .replace(DRAW_ANCHOR, `${DRAW_ANCHOR}\n  for (const label of labelCanvases) clearLabelGaps(graph.canvas, label)`)
-          .replace(DRAW_IMPORT, DRAW_IMPORT.replace('{ ', '{ clearLabelGaps, '))
-        return { contents: patched, loader: 'ts' }
-      })
-    },
-  }],
-}))
+  plugins: [patchSources],
+})
 
-for (const name of bundledPackages) {
-  const { license } = JSON.parse(readFileSync(`node_modules/${name}/package.json`, 'utf8'))
-  if (license !== 'MIT') throw new Error(`${name} is ${license}, only MIT may be bundled`)
-  console.log(`bundled ${name}: ${license}`)
+const packages = new Set()
+for (const file of Object.keys(result.metafile.inputs)) {
+  const hit = /node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(file)
+  if (hit) packages.add(hit[1])
+}
+for (const name of packages) {
+  const meta = JSON.parse(readFileSync(`node_modules/${name}/package.json`, 'utf8'))
+  if (meta.license !== 'MIT') throw new Error(`refusing to bundle ${name}: license ${meta.license} is not MIT`)
+  console.log(`${name} (${meta.license}) bundled`)
 }

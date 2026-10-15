@@ -9,7 +9,8 @@ import { chartWidth, labelBars, renderChart, unquoteCategories } from './xychart
 const PAD = '﷐'
 const MAX_SOURCE = 8000
 const DIRECTION = /^(\s*(?:flowchart|graph))(?:[ \t]+(LR|RL|TD|TB|BT))?(?=[ \t]*(?:;|\n|$))/i
-const EDGE_LABEL = /(-[-.=]+\s*)"([^"\n]+)"(\s*[-.=]+>)|\|([^|\n]+)\|/g
+const QUOTED_LABEL = /(-[-.=]+\s*)"([^"\n]+)"(\s*[-.=]+>)/g
+const PIPED_LABEL = /\|([^|\n]+)\|/g
 
 const pad = (source: string): string => Array.from(source).map(ch => (cellWidth(ch.codePointAt(0)!) === 2 ? ch + PAD : ch)).join('')
 
@@ -19,7 +20,9 @@ const cap = (label: string, max: number): string => {
 }
 
 const shorten = (source: string, max: number): string =>
-  source.replace(EDGE_LABEL, (_m, open, quoted, close, piped) => (quoted !== undefined ? `${open}"${cap(quoted, max)}"${close}` : `|${cap(piped, max)}|`))
+  source
+    .replace(QUOTED_LABEL, (_m, before: string, text: string, after: string) => before + '"' + cap(text, max) + '"' + after)
+    .replace(PIPED_LABEL, (_m, text: string) => '|' + cap(text, max) + '|')
 
 const flip = (source: string): string | null => {
   const m = DIRECTION.exec(source)

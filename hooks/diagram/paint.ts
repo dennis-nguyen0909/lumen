@@ -25,7 +25,9 @@ export const paint = (lines: readonly string[]): (Rgb | null)[][] => {
   const inside = (a: Rect, b: Rect) => a !== b && b.r > a.r && b.r2 < a.r2 && b.c > a.c && b.c2 < a.c2
   const hues = new Map<string, number>()
   for (const { r, c, r2, c2 } of rects.filter(a => !rects.some(b => inside(a, b)))) {
-    const label = grid.slice(r + 1, r2).map(row => row.slice(c + 1, c2).join('')).join(' ').trim()
+    const rowsInside: string[] = []
+    for (let y = r + 1; y < r2; y++) rowsInside.push((grid[y] ?? []).slice(c + 1, c2).join(''))
+    const label = rowsInside.join(' ').trim()
     if (!hues.has(label)) hues.set(label, hues.size)
     for (let y = r; y <= r2; y++) for (let x = c; x <= c2; x++) if (at(y, x).trim()) colors[y]![x] = series(hues.get(label)!)
   }

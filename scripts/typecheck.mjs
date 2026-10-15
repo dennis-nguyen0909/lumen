@@ -8,6 +8,10 @@ const source = join(root, 'claude-dev/reference/claude-code.d.ts')
 const target = join(root, '.claude-plugin/types/claude-code/index.d.ts')
 
 if (!existsSync(target)) {
+  if (!existsSync(source)) {
+    console.log('typecheck skipped: no Claude Code mod types. Run `claude --plugin-dir .` once to generate .claude-plugin/types, or place the reference d.ts at claude-dev/reference/claude-code.d.ts.')
+    process.exit(0)
+  }
   mkdirSync(dirname(target), { recursive: true })
   copyFileSync(source, target)
 }

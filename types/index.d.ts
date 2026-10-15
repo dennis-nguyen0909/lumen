@@ -28,8 +28,8 @@ declare module 'claude-code' {
       turnNotes: LumenTurnNote[]
       searchQuery: string
       bookmarks: LumenBookmark[]
-      sent: { text: string; at: number }[]
-      turnEnds: { durationMs: number; at: number }[]
+      promptLog: { text: string; at: number }[]
+      turnLog: { durationMs: number; at: number }[]
       drawn: StateFamily<number>
       agents: unknown[]
       notice: { text: string; level: 'success' | 'warning' | 'danger'; until: number } | null

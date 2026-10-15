@@ -2,193 +2,189 @@ import { isLoopHeader, isReadOnlyCommand, segmentWords, splitSegments, stripLoop
 import { shortPath } from './places'
 import type { Places } from './places'
 
-const TRIVIAL = new Set(['cd', 'echo', 'export', 'printf', 'pwd', 'set', 'test', '[', 'true', 'false', 'sleep', 'read', 'exit'])
+const wordSet = (list: string): Set<string> => new Set(list.split(' '))
 
-const CLOSERS = new Set(['done', 'fi', 'esac', '}', ')'])
+const NOISE = wordSet('cd echo export printf pwd set test [ true false sleep read exit')
+const BLOCK_END = wordSet('done fi esac } )')
 
-const isAssign = (w: string): boolean => /^[A-Za-z_]\w*=/.test(w)
+const TAKES_VALUE: Record<string, Set<string>> = {
+  grep: wordSet('-A -B -C -m -e -f --max-count --include --exclude --exclude-dir'),
+  rg: wordSet('-A -B -C -m -e -f -g -t -T --type --glob --max-count --max-depth'),
+  tree: wordSet('-L -P -I'),
+  head: wordSet('-n -c'),
+  tail: wordSet('-n -c'),
+  gh: wordSet('-R --repo --hostname -q --jq --json -L --limit -s --state -A --author -l --label'),
+}
 
-const baseName = (w: string): string => w.replace(/^.*\//, '')
+type Step = { name: string; args: string[]; piped: boolean }
+type Parsed = { steps: Step[]; env: Map<string, string> }
 
-type Part = { name: string; args: string[]; piped: boolean }
-
-const partsOf = (command: string): { parts: Part[]; vars: Map<string, string> } => {
-  const parts: Part[] = []
-  const vars = new Map<string, string>()
+const parseCommand = (command: string): Parsed => {
+  const steps: Step[] = []
+  const env = new Map<string, string>()
   for (const seg of splitSegments(command)) {
     const words = segmentWords(seg.text)
     if (isLoopHeader(words)) continue
-    const lead = stripLoopWords(words)
-    if (lead.length === 0 || CLOSERS.has(lead[0]!)) continue
-    let i = 0
-    while (i < lead.length && isAssign(lead[i]!)) {
-      const w = lead[i]!
-      vars.set(w.slice(0, w.indexOf('=')), w.slice(w.indexOf('=') + 1))
-      i++
+    const rest = stripLoopWords(words)
+    if (rest.length === 0 || BLOCK_END.has(rest[0]!)) continue
+    const at = rest.findIndex(w => !/^[A-Za-z_]\w*=/.test(w))
+    for (const w of at < 0 ? rest : rest.slice(0, at)) {
+      const eq = w.indexOf('=')
+      env.set(w.slice(0, eq), w.slice(eq + 1))
     }
-    if (i >= lead.length) continue
-    parts.push({ name: baseName(lead[i]!), args: lead.slice(i + 1), piped: seg.op === '|' || seg.op === '|&' })
+    if (at < 0) continue
+    steps.push({ name: rest[at]!.split('/').pop()!, args: rest.slice(at + 1), piped: seg.op === '|' || seg.op === '|&' })
   }
-  return { parts, vars }
+  return { steps, env }
 }
 
 export const programsOf = (command: string, limit = 3): string[] => {
-  const names: string[] = []
-  for (const part of partsOf(command).parts) {
-    if (TRIVIAL.has(part.name) || names.includes(part.name)) continue
-    names.push(part.name)
+  const unique = [...new Set(parseCommand(command).steps.map(s => s.name).filter(n => !NOISE.has(n)))]
+  return unique.length > limit ? [...unique.slice(0, limit), '…'] : unique
+}
+
+const operands = (name: string, args: string[]): string[] => {
+  const skip = TAKES_VALUE[name]
+  const found: string[] = []
+  let k = 0
+  while (k < args.length) {
+    const word = args[k++]!
+    if (skip?.has(word)) k++
+    else if (word[0] !== '-') found.push(word)
   }
-  return names.length > limit ? [...names.slice(0, limit), '…'] : names
+  return found
 }
 
-const VALUE_FLAGS: Record<string, Set<string>> = {
-  grep: new Set(['-A', '-B', '-C', '-m', '-e', '-f', '--max-count', '--include', '--exclude', '--exclude-dir']),
-  rg: new Set(['-A', '-B', '-C', '-m', '-e', '-f', '-g', '-t', '-T', '--type', '--glob', '--max-count', '--max-depth']),
-  tree: new Set(['-L', '-P', '-I']),
-  head: new Set(['-n', '-c']),
-  tail: new Set(['-n', '-c']),
-  gh: new Set(['-R', '--repo', '--hostname', '-q', '--jq', '--json', '-L', '--limit', '-s', '--state', '-A', '--author', '-l', '--label']),
-}
+type Ctx = { name: string; args: string[]; ops: string[]; places: Places }
 
-const operandsOf = (name: string, args: string[]): string[] => {
-  const valued = VALUE_FLAGS[name]
-  const out: string[] = []
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i]!
-    if (valued?.has(a)) i++
-    else if (!a.startsWith('-')) out.push(a)
-  }
-  return out
-}
+const named = (ctx: Ctx, list: string[] = ctx.ops): string => list.map(f => shortPath(f, ctx.places)).join(', ')
+const orDot = (ctx: Ctx): string => (ctx.ops.length > 0 ? named(ctx) : '.')
+const hasFlag = (args: string[], letter: string): boolean => args.some(a => new RegExp(`^-[A-Za-z]*${letter}`).test(a))
 
-const files = (list: string[], places: Places): string => list.map(f => shortPath(f, places)).join(', ')
-
-const countArg = (args: string[]): number | null => {
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i]!
-    let v: string | undefined
-    if (a === '-n' || a === '--lines') v = args[i + 1]
-    else if (/^-n./.test(a)) v = a.slice(2)
-    else if (/^--lines=/.test(a)) v = a.slice(8)
-    else if (/^-\d+$/.test(a)) v = a.slice(1)
-    if (v !== undefined) return /^\d+$/.test(v) ? Number(v) : null
+const lineCount = (args: string[]): number | null => {
+  for (let k = 0; k < args.length; k++) {
+    const a = args[k]!
+    let raw: string | undefined
+    if (a === '-n' || a === '--lines') raw = args[k + 1]
+    else if (a.startsWith('--lines=')) raw = a.slice('--lines='.length)
+    else if (/^-n./.test(a)) raw = a.slice(2)
+    else if (/^-\d+$/.test(a)) raw = a.slice(1)
+    else continue
+    return /^\d+$/.test(raw ?? '') ? Number(raw) : null
   }
   return 10
 }
 
-const sedRange = (args: string[]): { from: string; to: string | undefined } | null => {
-  for (const a of args) {
-    const m = /^(\d+)(?:,(\d+))?p$/.exec(a)
-    if (m) return { from: m[1]!, to: m[2] }
-  }
-  return null
+const readFiles = (c: Ctx) => (c.ops.length > 0 ? `Read ${named(c)}` : undefined)
+
+const readHead = (c: Ctx) => {
+  const files = c.ops.filter(a => !/^[+-]?\d+$/.test(a))
+  if (files.length === 0) return undefined
+  const n = lineCount(c.args)
+  return n === null ? `Read start of ${named(c, files)}` : `Read ${named(c, files)} lines 1–${n}`
 }
 
-const ghKind = (area: string): string => (area === 'pr' ? 'PR' : area === 'repo' ? 'repo' : area)
+const readTail = (c: Ctx) => {
+  const files = c.ops.filter(a => !/^[+-]?\d+$/.test(a))
+  if (files.length === 0) return undefined
+  const n = lineCount(c.args)
+  const open = n === null || c.args.some(a => /^\+\d/.test(a))
+  return `Read ${open ? 'end of' : `last ${n} lines of`} ${named(c, files)}`
+}
 
-const ghDescribe = (args: string[]): string | undefined => {
-  const pos = operandsOf('gh', args)
-  const [area, action, target] = pos
+const readSedRange = (c: Ctx) => {
+  const span = c.args.map(a => /^(\d+)(?:,(\d+))?p$/.exec(a)).find(m => m !== null)
+  const files = c.ops.filter(a => !/^\d+(?:,\d+)?p$/.test(a))
+  if (!span || files.length === 0) return undefined
+  return `Read ${named(c, files)} lines ${span[1]}${span[2] ? `–${span[2]}` : ''}`
+}
+
+const search = (c: Ctx) => {
+  if (c.name === 'rg' && c.args.includes('--files')) return `Listed ${orDot(c)}`
+  const flagged = c.args.indexOf('-e')
+  const pattern = flagged >= 0 ? c.args[flagged + 1] : c.ops[0]
+  if (pattern === undefined) return undefined
+  const where = flagged >= 0 ? c.ops : c.ops.slice(1)
+  return `Searched ${where.length > 0 ? named(c, where) : '.'} for "${pattern}"`
+}
+
+const count = (c: Ctx) => {
+  if (c.ops.length === 0) return undefined
+  const unit = hasFlag(c.args, 'l') ? 'lines' : hasFlag(c.args, 'w') ? 'words' : hasFlag(c.args, 'c') ? 'bytes' : ''
+  return unit ? `Counted ${unit} in ${named(c)}` : `Counted ${named(c)}`
+}
+
+const locate = (c: Ctx) => {
+  const root = c.name === 'find' ? c.args.find(a => a[0] !== '-') : undefined
+  return `Found files in ${root !== undefined ? shortPath(root, c.places) : '.'}`
+}
+
+const git = (c: Ctx) => {
+  const OPTION_WITH_VALUE = wordSet('-C -c --git-dir --work-tree')
+  let k = 0
+  while (k < c.args.length && c.args[k]![0] === '-') k += OPTION_WITH_VALUE.has(c.args[k]!) ? 2 : 1
+  const sub = c.args[k]
+  if (sub === undefined) return undefined
+  const fixed: Record<string, string> = { status: 'Checked git status', branch: 'Listed git branches', 'ls-files': 'Listed git files' }
+  return fixed[sub] ?? `Read git ${sub}`
+}
+
+const github = (c: Ctx) => {
+  const [area, action, target] = c.ops
   if (area === undefined) return undefined
   if (area === 'search') return `Searched GitHub ${action ?? ''}`.trim()
   if (area === 'api') return `Called GitHub API${action ? ` ${action}` : ''}`
   if (action === undefined) return undefined
   const num = target !== undefined ? /(\d+)\/?$/.exec(target)?.[1] : undefined
   const ref = num !== undefined ? ` #${num}` : target !== undefined ? ` ${target}` : ''
-  const kind = ghKind(area)
-  if (action === 'view') return `Read ${kind}${ref}`
-  if (action === 'diff') return `Read ${kind}${ref} diff`
-  if (action === 'checks') return `Checked ${kind}${ref}`
-  if (action === 'status') return `Checked ${kind} status`
-  if (action === 'list') return `Listed ${kind === 'PR' ? 'PRs' : kind === 'repo' ? 'repos' : `${kind}s`}`
-  return undefined
-}
-
-const gitDescribe = (args: string[]): string | undefined => {
-  let i = 0
-  while (i < args.length) {
-    const w = args[i]!
-    if (w === '-C' || w === '-c' || w === '--git-dir' || w === '--work-tree') i += 2
-    else if (w.startsWith('-')) i++
-    else break
+  const noun = area === 'pr' ? 'PR' : area
+  const plural = area === 'pr' ? 'PRs' : `${area}s`
+  const verbs: Record<string, string> = {
+    view: `Read ${noun}${ref}`,
+    diff: `Read ${noun}${ref} diff`,
+    checks: `Checked ${noun}${ref}`,
+    status: `Checked ${noun} status`,
+    list: `Listed ${plural}`,
   }
-  const sub = args[i]
-  if (sub === undefined) return undefined
-  if (sub === 'status') return 'Checked git status'
-  if (sub === 'branch') return 'Listed git branches'
-  if (sub === 'ls-files') return 'Listed git files'
-  return `Read git ${sub}`
+  return verbs[action]
 }
 
-const describePart = (part: Part, places: Places): string | undefined => {
-  const { name, args } = part
-  if (TRIVIAL.has(name)) return ''
-  const ops = operandsOf(name, args)
-  switch (name) {
-    case 'cat':
-    case 'less':
-    case 'nl':
-    case 'bat':
-      return ops.length > 0 ? `Read ${files(ops, places)}` : undefined
-    case 'head':
-    case 'tail': {
-      const targets = ops.filter(a => !/^[+-]?\d+$/.test(a))
-      if (targets.length === 0) return undefined
-      const n = countArg(args)
-      if (name === 'head') return n === null ? `Read start of ${files(targets, places)}` : `Read ${files(targets, places)} lines 1–${n}`
-      return `Read ${n === null || args.some(a => /^\+\d/.test(a)) ? 'end of' : `last ${n} lines of`} ${files(targets, places)}`
-    }
-    case 'sed': {
-      const range = sedRange(args)
-      const targets = ops.filter(a => !/^\d+(?:,\d+)?p$/.test(a))
-      if (!range || targets.length === 0) return undefined
-      return `Read ${files(targets, places)} lines ${range.from}${range.to ? `–${range.to}` : ''}`
-    }
-    case 'ls':
-    case 'tree':
-      return `Listed ${ops.length > 0 ? files(ops, places) : '.'}`
-    case 'grep':
-    case 'egrep':
-    case 'fgrep':
-    case 'rg': {
-      if (name === 'rg' && args.includes('--files')) return `Listed ${ops.length > 0 ? files(ops, places) : '.'}`
-      const e = args.indexOf('-e')
-      const pattern = e >= 0 ? args[e + 1] : ops[0]
-      const paths = e >= 0 ? ops : ops.slice(1)
-      return pattern === undefined ? undefined : `Searched ${paths.length > 0 ? files(paths, places) : '.'} for "${pattern}"`
-    }
-    case 'wc': {
-      if (ops.length === 0) return undefined
-      const what = args.some(a => /^-[A-Za-z]*l/.test(a)) ? 'lines' : args.some(a => /^-[A-Za-z]*w/.test(a)) ? 'words' : args.some(a => /^-[A-Za-z]*c/.test(a)) ? 'bytes' : null
-      return what === null ? `Counted ${files(ops, places)}` : `Counted ${what} in ${files(ops, places)}`
-    }
-    case 'find':
-    case 'fd': {
-      const first = name === 'find' ? args.find(a => !a.startsWith('-')) : undefined
-      return `Found files in ${first !== undefined ? shortPath(first, places) : '.'}`
-    }
-    case 'git':
-      return gitDescribe(args)
-    case 'gh':
-      return ghDescribe(args)
-    default:
-      return undefined
-  }
+const DESCRIBERS: Record<string, (c: Ctx) => string | undefined> = {
+  cat: readFiles,
+  less: readFiles,
+  nl: readFiles,
+  bat: readFiles,
+  head: readHead,
+  tail: readTail,
+  sed: readSedRange,
+  ls: c => `Listed ${orDot(c)}`,
+  tree: c => `Listed ${orDot(c)}`,
+  grep: search,
+  egrep: search,
+  fgrep: search,
+  rg: search,
+  wc: count,
+  find: locate,
+  fd: locate,
+  git,
+  gh: github,
 }
 
-const expandVars = (word: string, vars: Map<string, string>): string => word.replace(/\$\{?([A-Za-z_]\w*)\}?/g, (m, v: string) => vars.get(v) ?? m)
+const substitute = (word: string, env: Map<string, string>): string =>
+  word.replace(/\$\{?([A-Za-z_]\w*)\}?/g, (whole, key: string) => env.get(key) ?? whole)
 
 export const describeShell = (command: string, places: Places): string | undefined => {
   if (!isReadOnlyCommand(command)) return undefined
-  const { parts, vars } = partsOf(command)
-  const out: string[] = []
-  for (const part of parts) {
-    if (part.piped) continue
-    const args = part.args.map(a => expandVars(a, vars))
+  const { steps, env } = parseCommand(command)
+  const lines: string[] = []
+  for (const step of steps) {
+    if (step.piped) continue
+    const args = step.args.map(a => substitute(a, env))
     if (args.some(a => /\$\{?[A-Za-z_(]/.test(a))) return undefined
-    const text = describePart({ ...part, args }, places)
-    if (text === undefined) return undefined
-    if (text !== '' && out[out.length - 1] !== text) out.push(text)
+    if (NOISE.has(step.name)) continue
+    const line = DESCRIBERS[step.name]?.({ name: step.name, args, ops: operands(step.name, args), places })
+    if (line === undefined) return undefined
+    if (lines[lines.length - 1] !== line) lines.push(line)
   }
-  return out.length > 0 ? out.join(' · ') : undefined
+  return lines.length > 0 ? lines.join(' · ') : undefined
 }
