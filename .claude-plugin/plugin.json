@@ -1,6 +1,6 @@
 {
   "name": "lumen",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "description": "A richer Claude Code renderer and developer cockpit: themed markdown, diagrams and charts, usage band, outline pane and dev cards.",
   "author": {
     "name": "Duy Nguyen"
@@ -73,17 +73,27 @@
         "always"
       ]
     },
-    "musicHeight": {
+    "musicSize": {
       "type": "string",
-      "title": "Music visualizer height",
-      "description": "Rows of the music visualizer (it spans the full width).",
-      "default": "3",
+      "title": "Music visualizer size",
+      "description": "small: one line, title and a short spectrum side by side. medium: title line plus a full-width spectrum 3 rows tall. large: full width, 6 rows tall.",
+      "default": "small",
       "options": [
-        "1",
-        "2",
-        "3",
-        "4",
-        "6"
+        "small",
+        "medium",
+        "large"
+      ]
+    },
+    "musicPosition": {
+      "type": "string",
+      "title": "Music visualizer position",
+      "description": "Where the visualizer sits around the cockpit band: bottom (under it), top (above it), left or right (beside it). With the band off, left/right align it.",
+      "default": "bottom",
+      "options": [
+        "bottom",
+        "top",
+        "left",
+        "right"
       ]
     },
     "diagramHints": {

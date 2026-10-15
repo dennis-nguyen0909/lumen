@@ -12,7 +12,8 @@ export const pulseRow = (view: PulseView, ctx: RenderCtx): RenderNode => {
   const bars = view.levels ? view.levels.length : 0
   const time = view.title && !view.untimed ? trackTime(view.elapsed, view.duration) : ''
   const hint = view.hint ? ' · /lumen music setup for live bars' : ''
-  const room = Math.max(8, ctx.columns - time.length - hint.length - 6)
+  const width = view.width ?? ctx.columns
+  const room = Math.max(6, width - time.length - hint.length - 6 - (view.inline ? bars + 1 : 0))
   let spectrum: RenderNode = ''
   if (view.levels && bars > 0) {
     if (view.raster) {
@@ -21,6 +22,19 @@ export const pulseRow = (view: PulseView, ctx: RenderCtx): RenderNode => {
     } else {
       spectrum = <Text {...tint(ctx, t.accent)}>{textSpectrum(view.levels)}</Text>
     }
+  }
+  if (view.inline) {
+    return (
+      <Box flexDirection="row" columnGap={1}>
+        <Text wrap="truncate-end">
+          <Text {...tint(ctx, t.accent)}>♪ </Text>
+          <Text>{clipText(title, room)}</Text>
+          {hint ? <Text {...mutedProps(ctx)}>{hint}</Text> : ''}
+        </Text>
+        {spectrum}
+        {time ? <Text {...mutedProps(ctx)}>{time}</Text> : ''}
+      </Box>
+    )
   }
   return (
     <Box flexDirection="column">

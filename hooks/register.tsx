@@ -20,7 +20,8 @@ import { clockSuffix, promptBubble } from './render/prompt'
 import type { PromptStyle } from './render/prompt'
 import { onAgentResult, onSpawn, onSpawned, onTaskNotification, onToolCall, summarize as summarizeAgents } from './dev/agents'
 import type { AgentRun } from './dev/agents'
-import { PGREP_PATTERN, PULSE_BANDS, barLevels, musicPalette, browserTabsScript, nowPlayingScript, parseBrowserTabs, parseNowPlaying, parsePulseLine, pulseBin, pulseCells, pulseDir, pulseStatus, runningBrowsers, shapeLevels, runningPlayers, spectrumColumns, splitLines, stepGate, trackLabel } from './dev/pulse'
+import type { MusicPosition, MusicSize } from './dev/pulse'
+import { PGREP_PATTERN, PULSE_BANDS, barLevels, musicLayout, musicPalette, browserTabsScript, nowPlayingScript, parseBrowserTabs, parseNowPlaying, parsePulseLine, pulseBin, pulseCells, pulseDir, pulseStatus, runningBrowsers, shapeLevels, runningPlayers, splitLines, stepGate, trackLabel } from './dev/pulse'
 import type { NowPlaying, PulseGate, PulseMode, PulseView, WebTrack } from './dev/pulse'
 import { pulseRow } from './render/pulse'
 import { agentCard, agentsChip, agentsPane, taskNotificationRow } from './render/agents'
@@ -125,7 +126,9 @@ let graphicsOn = true
 let places = { root: '', home: '' }
 let agentsOptionOff = false
 let pulseMode: PulseMode = 'auto'
-let pulseRows = 3
+let pulseRows = 1
+let musicSize: MusicSize = 'small'
+let musicPosition: MusicPosition = 'bottom'
 let pulsePaused = false
 const pulseLive = {
   playing: null as NowPlaying | null,
@@ -351,7 +354,7 @@ async function pulseFrame($: EngineInterface) {
     return
   }
   if (pulseLive.site === '' || pulseLive.columns === 0 || !pulseLive.running || pulseLive.levels.length === 0) return
-  const cells = pulseCells(barLevels(shapeLevels(pulseLive.levels), pulseLive.columns), pulseRows, pulsePalette())
+  const cells = pulseCells(barLevels(pulseRows > 1 ? shapeLevels(pulseLive.levels) : pulseLive.levels, pulseLive.columns), pulseRows, pulsePalette())
   await $.ui.blit({ requestId: pulseLive.site, key: 'pulse', cells, columns: pulseLive.columns, rows: pulseRows }).catch(() => undefined)
 }
 
@@ -402,7 +405,9 @@ async function pulseView($: EngineInterface, e: { requestId: string; surface: Re
   pulseLive.textMode = e.surface !== 'terminal'
   if (pulseActiveMode() === 'off' || !pulseLive.gate.shown) return null
   const np = pulseLive.playing
-  const columns = ctx.isLinear ? 0 : spectrumColumns(ctx.columns)
+  const layout = musicLayout(musicSize, musicPosition, ctx.columns)
+  const columns = ctx.isLinear ? 0 : layout.columns
+  pulseRows = layout.rows
   const live = !ctx.isLinear && columns > 0 && pulseLive.running && pulseLive.levels.length > 0
   pulseLive.columns = live ? columns : 0
   const web = np ? null : pulseLive.candidate
@@ -413,7 +418,7 @@ async function pulseView($: EngineInterface, e: { requestId: string; surface: Re
     title: np ? trackLabel(np) : web ? (web.name ? `${trackLabel(web)} · ${web.source}` : web.source) : null,
     elapsed: np && np.duration > 0 ? Math.min(np.duration, elapsed) : elapsed,
     duration: np?.duration ?? 0,
-    levels: live ? barLevels(shapeLevels(pulseLive.levels), columns) : null,
+    levels: live ? barLevels(pulseRows > 1 ? shapeLevels(pulseLive.levels) : pulseLive.levels, columns) : null,
     rows: pulseRows,
     palette: pulsePalette(),
     raster: e.surface === 'terminal',
@@ -421,6 +426,9 @@ async function pulseView($: EngineInterface, e: { requestId: string; surface: Re
     linear: ctx.isLinear === true,
     columns,
     untimed: np === null,
+    inline: layout.inline,
+    width: layout.width,
+    position: musicPosition,
   }
 }
 
@@ -540,7 +548,8 @@ export const register: Register = async (on, options) => {
   graphicsOn = options.graphics !== 'text'
   agentsOptionOff = options.agents === false
   pulseMode = pick(options.music, ['off', 'auto', 'always'] as const, 'auto')
-  pulseRows = Math.max(1, Math.min(6, Number.parseInt(String(options.musicHeight ?? '3'), 10) || 3))
+  musicSize = pick(options.musicSize, ['small', 'medium', 'large'] as const, 'small')
+  musicPosition = pick(options.musicPosition, ['bottom', 'top', 'left', 'right'] as const, 'bottom')
   themeOverrides = overridesFromOptions(options as Record<string, unknown>)
   toolStyle = pick(options.toolStyle, ['chat', 'tree-dim', 'tree-bold', 'classic'] as const, 'chat')
   clockMode = pick(options.clock, ['off', '24h', '12h'] as const, 'off')
@@ -1076,7 +1085,7 @@ export const register: Register = async (on, options) => {
       return (
         <Box flexDirection="column">
           {await next(e)}
-          {asElement(pulseRow(view, ctx), ctx)}
+          <Box flexDirection="row" justifyContent={musicPosition === 'right' ? 'flex-end' : 'flex-start'}>{asElement(pulseRow(view, ctx), ctx)}</Box>
         </Box>
       )
     }

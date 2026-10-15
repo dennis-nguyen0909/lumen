@@ -210,7 +210,8 @@ Without the helper you still get `♪ title — artist` with a hint, and no fake
 | Option | Values | What it does |
 | --- | --- | --- |
 | `music` | `off` / `auto` / `always` | auto (default): show while Spotify or Music plays, or while a YouTube tab is open and the audio tap hears sound. always: keep the audio tap running and show whenever system audio is loud (YouTube and so on). |
-| `musicHeight` | `1` `2` `3` `4` `6` | Bar colors follow the theme's chart palette and switch with `/lumen <theme>`. Rows of the full-width spectrum (default 3). |
+| `musicSize` | `small` / `medium` / `large` | small (default): one line, title and a short spectrum side by side. medium: full-width spectrum, 3 rows. large: full width, 6 rows. Bar colors follow the theme's chart palette. |
+| `musicPosition` | `bottom` / `top` / `left` / `right` | Where it sits around the band (default bottom); left/right put it beside the band stats. |
 
 Commands: `/lumen music` (status: helper, player, last error), `/lumen music setup`, `/lumen music off` and `/lumen music on` (for this session). `/lumen pulse` still works as an old alias.
 
@@ -230,7 +231,8 @@ Options (from `.claude-plugin/plugin.json`):
 | `toolOutput` | `full` / `quiet` | `full` | full: Claude Code's own tool output plus lumen cards. quiet: calls that only read (Read, Grep, Glob, read-only shell) draw one summary line; edits show a diff card; errors always show. |
 | `agents` | `true` / `false` | `true` | Agent cards, the agents chip in the band, agent stats in the spinner and the /lumen agents pane. Off leaves Claude Code's own agent rows. |
 | `music` | `off` / `auto` / `always` | `auto` | Live music visualizer above the prompt; see Music visualizer. |
-| `musicHeight` | `1` `2` `3` `4` `6` | `3` | Rows of the music visualizer (it spans the full width). |
+| `musicSize` | `small` / `medium` / `large` | `small` | Size of the music visualizer. |
+| `musicPosition` | `bottom` / `top` / `left` / `right` | `bottom` | Where the music visualizer sits around the band. |
 | `diffCards` | `true` / `false` | `true` | Draw Edit and Write calls as a diff card with +/- stats. |
 | `linear` | `true` / `false` | `false` | Linear plain text: no boxes, borders or colors; tables and lists read out row by row. |
 | `toolRows` | `true` / `false` | `true` | Draw each tool call and each collapsed group as one quiet line with a status dot (Used 3 claude-in-chrome computers · 1 failed ●). |

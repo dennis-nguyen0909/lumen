@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { BROWSERS, barLevels, musicPalette, HELPER_HOLD_MS, HELPER_VERSION, PGREP_PATTERN, PULSE_VERSION, SHOW_HOLD_MS, browserTabsScript, cleanTitle, clipText, gradientColors, parseBrowserTabs, runningBrowsers, nowPlayingScript, parseNowPlaying, parsePulseLine, pulseBin, pulseCells, pulseStatus, resample, runningPlayers, spectrumColumns, splitLines, stepGate, textSpectrum, trackLabel, trackTime, type PulseGate } from '../../hooks/dev/pulse'
+import { BROWSERS, barLevels, musicLayout, musicPalette, HELPER_HOLD_MS, HELPER_VERSION, PGREP_PATTERN, PULSE_VERSION, SHOW_HOLD_MS, browserTabsScript, cleanTitle, clipText, gradientColors, parseBrowserTabs, runningBrowsers, nowPlayingScript, parseNowPlaying, parsePulseLine, pulseBin, pulseCells, pulseStatus, resample, runningPlayers, spectrumColumns, splitLines, stepGate, textSpectrum, trackLabel, trackTime, type PulseGate } from '../../hooks/dev/pulse'
 import { band } from '../../hooks/render/devcards'
 import { findAll, makeCtx, monoTheme, textOf } from './harness'
 
@@ -119,6 +119,14 @@ describe('cells', () => {
     expect([w[6], w[9]]).toEqual([0x2588, 0x2588])
     expect(w[1]).toBe(0x01000000)
   })
+  test('music layout: small is one inline line, medium/large span the width', () => {
+    expect(musicLayout('small', 'bottom', 120)).toEqual({ rows: 1, columns: 32, inline: true, width: 119 })
+    expect(musicLayout('medium', 'bottom', 120)).toEqual({ rows: 3, columns: 119, inline: false, width: 119 })
+    expect(musicLayout('large', 'top', 120).rows).toBe(6)
+    expect(musicLayout('medium', 'left', 120)).toEqual({ rows: 3, columns: 48, inline: false, width: 48 })
+    expect(musicLayout('small', 'right', 120)).toEqual({ rows: 1, columns: 18, inline: true, width: 42 })
+    expect(musicLayout('small', 'bottom', 20).columns).toBe(0)
+  })
   test('music palette follows the theme series, dropping greys', () => {
     expect(musicPalette(['#e69f00', '#56b4e9', '#009e73', '#f0e442', '#2184bc', '#d55e00', '#cc79a7', '#f2f2f2'], ['#000000'])).toEqual(['#e69f00', '#56b4e9', '#009e73', '#f0e442', '#2184bc', '#d55e00'])
     expect(musicPalette(['#ffffff', '#cccccc', '#999999'], ['#56b4e9', '#009e73'])).toEqual(['#56b4e9', '#009e73'])
@@ -178,6 +186,15 @@ const base = { contextPercent: 40, contextTokens: null, costUsd: null, limits: [
 const view = { title: 'Song — Artist', elapsed: 83, duration: 225, rows: 1, palette: ['#ff0000', '#00ff00', '#0000ff'], raster: true, hint: false, linear: false, columns: 4 }
 
 describe('band pulse row', () => {
+  test('position puts the music before or after the band stats', () => {
+    const ctx = makeCtx({ columns: 120 })
+    for (const [position, first] of [['top', '♪'], ['left', '♪'], ['bottom', 'context'], ['right', 'context']] as const) {
+      const out = textOf(band({ ...base, pulse: { ...view, levels: [0.5, 1], inline: true, width: 40, position } }, ctx, () => '') as never)
+      const music = out.indexOf('♪')
+      const stats = out.indexOf('context')
+      expect(first === '♪' ? music < stats : stats < music).toBe(true)
+    }
+  })
   test('raster row with title, time and cells', () => {
     const ctx = makeCtx({ columns: 100 })
     const tree = band({ ...base, pulse: { ...view, levels: [0.1, 0.5, 0.9, 1] } }, ctx, () => '')

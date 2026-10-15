@@ -1,6 +1,6 @@
 import { BLOCKS, toBase64 } from './usage'
 
-export const PULSE_VERSION = '0.4.8'
+export const PULSE_VERSION = '0.4.9'
 export const HELPER_VERSION = '1'
 export const PULSE_BANDS = 64
 export const SHOW_HOLD_MS = 2000
@@ -264,6 +264,20 @@ export const stepGate = (prev: PulseGate, i: PulseGateInput): PulseGate & { want
   return { shown: active || idle < SHOW_HOLD_MS, lastActiveAt, wantHelper: i.mode === 'always' || i.candidate === true || active || idle < HELPER_HOLD_MS }
 }
 
+export type MusicSize = 'small' | 'medium' | 'large'
+export type MusicPosition = 'top' | 'bottom' | 'left' | 'right'
+
+export type MusicLayout = { rows: number; columns: number; inline: boolean; width: number }
+
+export const musicLayout = (size: MusicSize, position: MusicPosition, width: number): MusicLayout => {
+  const side = position === 'left' || position === 'right'
+  const inline = size === 'small'
+  const rows = size === 'large' ? 6 : size === 'medium' ? 3 : 1
+  const block = inline ? (side ? Math.min(48, Math.floor(width * 0.35)) : width - 1) : side ? Math.floor(width * (size === 'large' ? 0.5 : 0.4)) : width - 1
+  const columns = width < 24 ? 0 : inline ? Math.max(0, Math.min(32, Math.floor(block * 0.45))) : Math.max(0, block)
+  return { rows, columns: columns >= 6 ? columns : 0, inline, width: Math.max(8, block) }
+}
+
 export type PulseView = {
   title: string | null
   elapsed: number
@@ -276,6 +290,9 @@ export type PulseView = {
   linear: boolean
   columns: number
   untimed?: boolean
+  inline?: boolean
+  width?: number
+  position?: MusicPosition
 }
 
 export type PulseStatusInput = {

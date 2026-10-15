@@ -194,10 +194,22 @@ export const band = (data: BandData, ctx: RenderCtx, meter: (p: number, w: numbe
     </Box>
   )
   if (!data.pulse) return row
+  const music = pulseRow(data.pulse, ctx)
+  const position = data.pulse.position ?? 'bottom'
+  if (position === 'left' || position === 'right') {
+    const side = <Box flexShrink={0} width={data.pulse.width ?? 32}>{music}</Box>
+    const rest = <Box flexGrow={1} flexShrink={1}>{row}</Box>
+    return (
+      <Box flexDirection="row" columnGap={2}>
+        {position === 'left' ? side : rest}
+        {position === 'left' ? rest : side}
+      </Box>
+    )
+  }
   return (
     <Box flexDirection="column">
-      {row}
-      {pulseRow(data.pulse, ctx)}
+      {position === 'top' ? music : row}
+      {position === 'top' ? row : music}
     </Box>
   )
 }
