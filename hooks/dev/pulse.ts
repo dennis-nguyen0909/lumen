@@ -1,6 +1,6 @@
 import { BLOCKS, toBase64 } from './usage'
 
-export const PULSE_VERSION = '0.4.0'
+export const PULSE_VERSION = '0.4.1'
 export const PULSE_BANDS = 24
 export const SHOW_HOLD_MS = 2000
 export const HELPER_HOLD_MS = 5000
@@ -9,6 +9,12 @@ export const ENERGY_THRESHOLD = 0.04
 export type PulseMode = 'off' | 'auto' | 'always'
 export type PlayerApp = 'Spotify' | 'Music'
 export type NowPlaying = { name: string; artist: string; position: number; duration: number; app: PlayerApp }
+export type BrowserApp = 'Google Chrome' | 'Arc' | 'Brave Browser' | 'Microsoft Edge' | 'Chromium' | 'Safari'
+export type WebTrack = { name: string; artist: string; source: string }
+
+export const BROWSERS: readonly BrowserApp[] = ['Google Chrome', 'Arc', 'Brave Browser', 'Microsoft Edge', 'Chromium', 'Safari']
+export const PGREP_PATTERN = ['Spotify', 'Music', ...BROWSERS].join('|')
+const TITLE_MAX = 80
 
 export const pulseDir = (home: string): string => `${home}/.cache/lumen`
 export const pulseBin = (home: string): string => `${pulseDir(home)}/lumen-pulse-${PULSE_VERSION}`
@@ -30,6 +36,78 @@ export const nowPlayingScript = (app: PlayerApp): string => {
 export const runningPlayers = (pgrepOut: string): PlayerApp[] => {
   const names = new Set(pgrepOut.split('\n').map(l => l.trim().replace(/^\d+\s+/, '')))
   return (['Spotify', 'Music'] as const).filter(app => names.has(app))
+}
+
+export const runningBrowsers = (pgrepOut: string): BrowserApp[] => {
+  const names = new Set(pgrepOut.split('\n').map(l => l.trim().replace(/^\d+\s+/, '')))
+  return BROWSERS.filter(app => names.has(app))
+}
+
+export const browserTabsScript = (app: BrowserApp): string => {
+  const safari = app === 'Safari'
+  const nameProp = safari ? 'name' : 'title'
+  const isActive = safari ? 'i is (index of current tab of window wi)' : 'u is au'
+  return [
+    `if application "${app}" is running then`,
+    'set tb to (ASCII character 9)',
+    'set out to ""',
+    `tell application "${app}"`,
+    'set found to 0',
+    'repeat with wi from 1 to count of windows',
+    'try',
+    safari ? '' : 'set au to URL of active tab of window wi',
+    'repeat with i from 1 to count of tabs of window wi',
+    'set u to URL of tab i of window wi',
+    'if u is not missing value then',
+    'if u contains "youtube.com/watch" or u contains "music.youtube.com" or u contains "youtu.be" then',
+    'set mark to "tab"',
+    `if wi is 1 and (${isActive}) then set mark to "front"`,
+    `set out to out & mark & tb & (${nameProp} of tab i of window wi) & tb & u & linefeed`,
+    'set found to found + 1',
+    'if found >= 12 then return out',
+    'end if',
+    'end if',
+    'end repeat',
+    'end try',
+    'end repeat',
+    'return out',
+    'end tell',
+    'end if',
+    'return ""',
+  ].filter(l => l !== '').join('\n')
+}
+
+const TITLE_NOISE = /\s*[([](?:official|offical|lyrics?|lyric video|audio|mv|m\/v|music video|visualizer|hd|4k|live)[^)\]]*[)\]]\s*/gi
+
+export const cleanTitle = (raw: string): { name: string; artist: string } => {
+  const base = raw
+    .replace(/^\s*\(\d+\)\s+/, '')
+    .replace(/\s+-\s+YouTube(?: Music)?\s*$/, '')
+    .replace(TITLE_NOISE, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+  return { name: clipText(base, TITLE_MAX), artist: '' }
+}
+
+const youtubeSource = (url: string): string | null => {
+  if (url.includes('music.youtube.com')) return 'YouTube Music'
+  if (url.includes('youtube.com/watch') || url.includes('youtu.be')) return 'YouTube'
+  return null
+}
+
+export const parseBrowserTabs = (out: string): WebTrack | null => {
+  let first: WebTrack | null = null
+  for (const line of out.split(/\r?\n/)) {
+    const [kind, title, url] = line.split('\t')
+    const source = youtubeSource(url ?? '')
+    if (!source || !title || title.trim() === '') continue
+    const { name, artist } = cleanTitle(title)
+    if (name === '') continue
+    const track = { name, artist, source }
+    if (kind === 'front') return track
+    first ??= track
+  }
+  return first
 }
 
 export const parseNowPlaying = (out: string): NowPlaying | null => {
@@ -143,14 +221,15 @@ export const trackTime = (position: number, duration: number): string =>
   duration > 0 ? `${mmss(Math.min(position, duration))} / ${mmss(duration)}` : mmss(position)
 
 export type PulseGate = { shown: boolean; lastActiveAt: number }
-export type PulseGateInput = { mode: PulseMode; playing: boolean; energy: number; now: number }
+export type PulseGateInput = { mode: PulseMode; playing: boolean; candidate?: boolean; energy: number; now: number }
 
 export const stepGate = (prev: PulseGate, i: PulseGateInput): PulseGate & { wantHelper: boolean } => {
   if (i.mode === 'off') return { shown: false, lastActiveAt: 0, wantHelper: false }
-  const active = i.playing || (i.mode === 'always' && i.energy > ENERGY_THRESHOLD)
+  const loud = i.energy > ENERGY_THRESHOLD
+  const active = i.playing || (loud && (i.mode === 'always' || i.candidate === true))
   const lastActiveAt = active ? i.now : prev.lastActiveAt
   const idle = lastActiveAt > 0 ? i.now - lastActiveAt : Infinity
-  return { shown: active || idle < SHOW_HOLD_MS, lastActiveAt, wantHelper: i.mode === 'always' || active || idle < HELPER_HOLD_MS }
+  return { shown: active || idle < SHOW_HOLD_MS, lastActiveAt, wantHelper: i.mode === 'always' || i.candidate === true || active || idle < HELPER_HOLD_MS }
 }
 
 export type PulseView = {
@@ -164,6 +243,7 @@ export type PulseView = {
   hint: boolean
   linear: boolean
   columns: number
+  untimed?: boolean
 }
 
 export type PulseStatusInput = {
@@ -173,6 +253,7 @@ export type PulseStatusInput = {
   bin: string
   running: boolean
   playing: NowPlaying | null
+  candidate?: WebTrack | null
   error: string | null
   automationNote: string | null
 }
@@ -181,7 +262,7 @@ export const pulseStatus = (s: PulseStatusInput): string => {
   const lines = [
     `pulse: ${s.mode === 'off' ? 'off (plugin option)' : s.hidden ? `${s.mode}, paused for this session (/lumen pulse on)` : s.mode}`,
     `helper: ${s.helper ? `built (${s.bin})${s.running ? ', running' : ''}` : '/lumen pulse setup builds it'}`,
-    `player: ${s.playing ? `${s.playing.app} · ${trackLabel(s.playing)}` : 'nothing playing'}`,
+    `player: ${s.playing ? `${s.playing.app} · ${trackLabel(s.playing)}` : s.candidate ? `${s.candidate.source} · ${trackLabel(s.candidate)} (browser tab, playback unknown)` : 'nothing playing'}`,
   ]
   if (s.error) lines.push(`last error: ${s.error}${s.error.startsWith('permission') ? ' (System Settings → Privacy & Security → System Audio Recording → your terminal)' : ''}`)
   if (s.automationNote) lines.push(`player query: ${s.automationNote}`)

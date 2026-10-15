@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { HELPER_HOLD_MS, PULSE_VERSION, SHOW_HOLD_MS, clipText, gradientColors, nowPlayingScript, parseNowPlaying, parsePulseLine, pulseBin, pulseCells, pulseStatus, resample, runningPlayers, spectrumColumns, splitLines, stepGate, textSpectrum, trackLabel, trackTime, type PulseGate } from '../../hooks/dev/pulse'
+import { BROWSERS, HELPER_HOLD_MS, PGREP_PATTERN, PULSE_VERSION, SHOW_HOLD_MS, browserTabsScript, cleanTitle, clipText, gradientColors, parseBrowserTabs, runningBrowsers, nowPlayingScript, parseNowPlaying, parsePulseLine, pulseBin, pulseCells, pulseStatus, resample, runningPlayers, spectrumColumns, splitLines, stepGate, textSpectrum, trackLabel, trackTime, type PulseGate } from '../../hooks/dev/pulse'
 import { band } from '../../hooks/render/devcards'
 import { findAll, makeCtx, monoTheme, textOf } from './harness'
 
@@ -34,6 +34,52 @@ describe('now playing', () => {
     expect(trackTime(999, 225)).toBe('3:45 / 3:45')
     expect(trackTime(5, 0)).toBe('0:05')
     expect(clipText('abcdefghij', 5)).toBe('abcd…')
+  })
+})
+
+describe('youtube tabs', () => {
+  test('cleans titles', () => {
+    expect(cleanTitle('(3) Daft Punk - One More Time - YouTube')).toEqual({ name: 'Daft Punk - One More Time', artist: '' })
+    expect(cleanTitle('(151) Gác lại âu lo - Da LAB ft. Miu Lê (Official MV) - YouTube')).toEqual({ name: 'Gác lại âu lo - Da LAB ft. Miu Lê', artist: '' })
+    expect(cleanTitle('Song [Official Music Video] (Lyrics) - YouTube')).toEqual({ name: 'Song', artist: '' })
+    expect(cleanTitle('Lofi beats to relax - YouTube Music')).toEqual({ name: 'Lofi beats to relax', artist: '' })
+    expect(cleanTitle('A - B - C - YouTube')).toEqual({ name: 'A - B - C', artist: '' })
+    expect(cleanTitle('Plain title')).toEqual({ name: 'Plain title', artist: '' })
+    expect(cleanTitle(' - Song')).toEqual({ name: '- Song', artist: '' })
+    expect(cleanTitle(`${'x'.repeat(200)} - YouTube`).name.length).toBe(80)
+  })
+  test('parses tab output, front tab first, never exposing urls', () => {
+    const out = 'tab\tOther - Song - YouTube\thttps://www.youtube.com/watch?v=1\nfront\t(2) Artist - Hit - YouTube Music\thttps://music.youtube.com/watch?v=2\n'
+    const found = parseBrowserTabs(out)
+    expect(found).toEqual({ name: 'Artist - Hit', artist: '', source: 'YouTube Music' })
+    expect(JSON.stringify(found)).not.toContain('http')
+    expect(parseBrowserTabs('tab\tT - YouTube\thttps://youtu.be/x')).toEqual({ name: 'T', artist: '', source: 'YouTube' })
+  })
+  test('ignores non-youtube, empty and garbage output', () => {
+    for (const bad of ['', '\n', 'tab\tNews\thttps://example.com/watch', 'tab\t\thttps://youtube.com/watch?v=1', 'garbage']) expect(parseBrowserTabs(bad)).toBeNull()
+  })
+  test('browsers from pgrep and scripts', () => {
+    expect(runningBrowsers('1 Safari\n2 Google Chrome\n3 Music\n')).toEqual(['Google Chrome', 'Safari'])
+    expect(PGREP_PATTERN).toContain('Brave Browser')
+    expect(BROWSERS.length).toBe(6)
+    const chrome = browserTabsScript('Google Chrome')
+    expect(chrome).toContain('application "Google Chrome" is running')
+    expect(chrome).toContain('active tab of window wi')
+    expect(chrome).not.toContain('execute')
+    const safari = browserTabsScript('Safari')
+    expect(safari).toContain('current tab')
+    expect(safari).toContain('name of tab i')
+    expect(safari).not.toContain('execute')
+  })
+  test('gate: candidate with energy shows, with silence hides', () => {
+    const start: PulseGate = { shown: false, lastActiveAt: 0 }
+    const silent = stepGate(start, { mode: 'auto', playing: false, candidate: true, energy: 0, now: 1000 })
+    expect(silent).toMatchObject({ shown: false, wantHelper: true })
+    const loud = stepGate(silent, { mode: 'auto', playing: false, candidate: true, energy: 0.5, now: 1100 })
+    expect(loud.shown).toBe(true)
+    const quiet = stepGate(loud, { mode: 'auto', playing: false, candidate: true, energy: 0, now: 1100 + SHOW_HOLD_MS })
+    expect(quiet.shown).toBe(false)
+    expect(stepGate(start, { mode: 'auto', playing: false, candidate: false, energy: 0.9, now: 5 }).shown).toBe(false)
   })
 })
 
@@ -110,6 +156,8 @@ describe('misc', () => {
     expect(text).toContain('/lumen pulse setup')
     expect(text).toContain('Music · S — A')
     expect(text).toContain('System Audio Recording')
+    const web = pulseStatus({ mode: 'auto', hidden: false, helper: true, bin: '/b', running: true, playing: null, candidate: { name: 'S', artist: 'A', source: 'YouTube' }, error: null, automationNote: null })
+    expect(web).toContain('YouTube · S — A')
   })
 })
 
@@ -137,6 +185,11 @@ describe('band pulse row', () => {
     const out = textOf(band({ ...base, pulse: { ...view, levels: null, hint: true } }, makeCtx({ columns: 120 }), () => '') as never)
     expect(out).toContain('♪ Song — Artist')
     expect(out).toContain('/lumen pulse setup for live bars')
+  })
+  test('youtube candidate row has no time', () => {
+    const out = textOf(band({ ...base, pulse: { ...view, title: 'Hit — Artist · YouTube', untimed: true, levels: [0.1, 0.5, 0.9, 1] } }, makeCtx({ columns: 100 }), () => '') as never)
+    expect(out).toContain('♪ Hit — Artist · YouTube')
+    expect(out).not.toContain('0:00')
   })
   test('linear is one plain line', () => {
     const out = textOf(band({ ...base, pulse: { ...view, levels: null, linear: true } }, makeCtx({ columns: 100 }), () => '') as never)

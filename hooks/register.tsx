@@ -20,8 +20,8 @@ import { clockSuffix, promptBubble } from './render/prompt'
 import type { PromptStyle } from './render/prompt'
 import { onAgentResult, onSpawn, onSpawned, onTaskNotification, onToolCall, summarize as summarizeAgents } from './dev/agents'
 import type { AgentRun } from './dev/agents'
-import { PULSE_BANDS, nowPlayingScript, parseNowPlaying, parsePulseLine, pulseBin, pulseCells, pulseDir, pulseStatus, resample, runningPlayers, spectrumColumns, splitLines, stepGate, trackLabel } from './dev/pulse'
-import type { NowPlaying, PulseGate, PulseMode, PulseView } from './dev/pulse'
+import { PGREP_PATTERN, PULSE_BANDS, browserTabsScript, nowPlayingScript, parseBrowserTabs, parseNowPlaying, parsePulseLine, pulseBin, pulseCells, pulseDir, pulseStatus, resample, runningBrowsers, runningPlayers, spectrumColumns, splitLines, stepGate, trackLabel } from './dev/pulse'
+import type { NowPlaying, PulseGate, PulseMode, PulseView, WebTrack } from './dev/pulse'
 import { agentCard, agentsChip, agentsPane, taskNotificationRow } from './render/agents'
 import { burnRate, costBurn, costRateText, burnChipData, pushSample } from './dev/burn'
 import type { CostSample, UsageSample } from './dev/burn'
@@ -127,6 +127,7 @@ let pulseRows = 1
 let pulsePaused = false
 const pulseLive = {
   playing: null as NowPlaying | null,
+  candidate: null as WebTrack | null,
   polledAt: 0,
   levels: [] as number[],
   frames: 0,
@@ -257,9 +258,9 @@ const pulsePalette = (): string[] | null => {
   return [raw.accent, raw.info, raw.tip]
 }
 
-async function queryNowPlaying($: EngineInterface): Promise<NowPlaying | null> {
-  const ps = await $.process.run(['pgrep', '-x', '-l', 'Spotify|Music'], { timeoutMs: 2000 }).catch(() => null)
-  if (!ps) return null
+async function queryNowPlaying($: EngineInterface): Promise<{ playing: NowPlaying | null; candidate: WebTrack | null }> {
+  const ps = await $.process.run(['pgrep', '-x', '-l', PGREP_PATTERN], { timeoutMs: 2000 }).catch(() => null)
+  if (!ps) return { playing: null, candidate: null }
   for (const app of runningPlayers(ps.stdout)) {
     const ran = await $.process.run(['osascript', '-e', nowPlayingScript(app)], { timeoutMs: 2000 }).catch(() => null)
     if (!ran || ran.exitCode !== 0) {
@@ -268,9 +269,18 @@ async function queryNowPlaying($: EngineInterface): Promise<NowPlaying | null> {
     }
     pulseLive.note = null
     const found = parseNowPlaying(ran.stdout)
-    if (found) return found
+    if (found) return { playing: found, candidate: null }
   }
-  return null
+  for (const app of runningBrowsers(ps.stdout)) {
+    const ran = await $.process.run(['osascript', '-e', browserTabsScript(app)], { timeoutMs: 2500 }).catch(() => null)
+    if (!ran || ran.exitCode !== 0) {
+      pulseLive.note = `${app}: ${ran ? (ran.stderr.split('\n')[0] ?? '').slice(0, 100) || 'osascript failed' : 'osascript unavailable'}`
+      continue
+    }
+    const found = parseBrowserTabs(ran.stdout)
+    if (found) return { playing: null, candidate: found }
+  }
+  return { playing: null, candidate: null }
 }
 
 async function runPulseHelper($: EngineInterface) {
@@ -317,7 +327,7 @@ async function stepPulse($: EngineInterface) {
   const now = await $.clock.now()
   const energy = pulseLive.frames > 0 ? Math.max(0, ...pulseLive.levels) : 0
   pulseLive.frames = 0
-  const gate = stepGate(pulseLive.gate, { mode: pulseActiveMode(), playing: pulseLive.playing !== null, energy, now })
+  const gate = stepGate(pulseLive.gate, { mode: pulseActiveMode(), playing: pulseLive.playing !== null, candidate: pulseLive.candidate !== null, energy, now })
   const changed = gate.shown !== pulseLive.gate.shown
   pulseLive.gate = { shown: gate.shown, lastActiveAt: gate.lastActiveAt }
   const want = gate.wantHelper && !isLinear && pulseLive.helper && places.home !== ''
@@ -347,10 +357,13 @@ async function pollPulse($: EngineInterface) {
   if (pulseMode === 'off') return
   try {
     pulseLive.helper = places.home !== '' && (await $.fs.exists(pulseBin(places.home)))
-    pulseLive.playing = await queryNowPlaying($)
+    const found = await queryNowPlaying($)
+    pulseLive.playing = found.playing
+    pulseLive.candidate = found.candidate
     pulseLive.polledAt = await $.clock.now()
   } catch {
     pulseLive.playing = null
+    pulseLive.candidate = null
   }
   await stepPulse($)
 }
@@ -390,20 +403,22 @@ async function pulseView($: EngineInterface, e: { requestId: string; surface: Re
   const columns = ctx.isLinear ? 0 : spectrumColumns(ctx.columns)
   const live = !ctx.isLinear && columns > 0 && pulseLive.running && pulseLive.levels.length > 0
   pulseLive.columns = live ? columns : 0
-  if (!np && !live) return null
+  const web = np ? null : pulseLive.candidate
+  if (!np && !web && !live) return null
   const now = await $.clock.now()
   const elapsed = np ? np.position + Math.max(0, now - pulseLive.polledAt) / 1000 : 0
   return {
-    title: np ? trackLabel(np) : null,
+    title: np ? trackLabel(np) : web ? `${trackLabel(web)} · ${web.source}` : null,
     elapsed: np && np.duration > 0 ? Math.min(np.duration, elapsed) : elapsed,
     duration: np?.duration ?? 0,
     levels: live ? resample(pulseLive.levels, columns) : null,
     rows: pulseRows,
     palette: pulsePalette(),
     raster: e.surface === 'terminal',
-    hint: !live && np !== null && !ctx.isLinear && (!pulseLive.helper || pulseLive.error !== null),
+    hint: !live && (np !== null || web !== null) && !ctx.isLinear && (!pulseLive.helper || pulseLive.error !== null),
     linear: ctx.isLinear === true,
     columns,
+    untimed: np === null,
   }
 }
 
@@ -416,7 +431,7 @@ async function pulseCommand($: EngineInterface, arg: string): Promise<string> {
     return `pulse ${pulsePaused ? 'paused' : 'on'}.`
   }
   pulseLive.helper = places.home !== '' && (await $.fs.exists(pulseBin(places.home)))
-  return pulseStatus({ mode: pulseMode, hidden: pulsePaused, helper: pulseLive.helper, bin: pulseBin(places.home), running: pulseLive.running, playing: pulseLive.playing, error: pulseLive.error, automationNote: pulseLive.note })
+  return pulseStatus({ mode: pulseMode, hidden: pulsePaused, helper: pulseLive.helper, bin: pulseBin(places.home), running: pulseLive.running, playing: pulseLive.playing, candidate: pulseLive.candidate, error: pulseLive.error, automationNote: pulseLive.note })
 }
 
 async function showNotice($: EngineInterface, text: string, level: 'success' | 'warning' | 'danger') {

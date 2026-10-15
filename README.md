@@ -89,7 +89,7 @@ To keep the plugin but fall back to Claude Code's own renderer, set the `enabled
 
 ## What's new in 0.4
 
-- **Music pulse** — a thin spectrum row in the band, synced to the audio you are listening to: `♪ Song — Artist  ▂▅▇█▆▃▂…  1:23 / 3:45`. It appears while Spotify or Music is playing and disappears when it stops. See [Music pulse](#music-pulse).
+- **Music pulse** — a thin spectrum row in the band, synced to the audio you are listening to: `♪ Song — Artist  ▂▅▇█▆▃▂…  1:23 / 3:45`. It appears while Spotify, Music or YouTube (in a browser) is playing and disappears when it stops. See [Music pulse](#music-pulse).
 - **Agents off** — `/lumen agents off` (or the `agents` option) leaves Claude Code's own agent rows: no agent cards, band chip, spinner agent count or Agents pane. `/lumen agents on` brings them back.
 
 ## What's new in 0.3
@@ -203,12 +203,13 @@ Setup, once:
 1. `/lumen pulse setup` builds a small Swift helper with `swiftc` (install the Xcode command line tools with `xcode-select --install` if missing) into `~/.cache/lumen/lumen-pulse-<version>`. macOS 14.2 or newer.
 2. When macOS asks, allow **System Audio Recording** for your terminal app (System Settings → Privacy & Security). The purple recording dot is macOS showing the audio tap; lumen reads only levels, never stores audio.
 3. The title and time come from Spotify or Music through AppleScript; allow the **Automation** prompt for them. lumen never launches either app.
+4. YouTube and YouTube Music are detected from browser tabs: Google Chrome, Arc, Brave Browser, Microsoft Edge, Chromium and Safari, only the ones already running. macOS asks for an **Automation** permission once per browser. lumen reads only tab titles and URLs (no JavaScript), keeps just the cleaned title and the source label (`YouTube` / `YouTube Music`), and never shows or logs URLs. A tab cannot say whether it is playing, so a YouTube tab is a candidate: the row shows `♪ title — artist · YouTube` with bars only while the audio tap hears sound, and hides after the usual quiet delay. It needs the helper from step 1.
 
 Without the helper you still get `♪ title — artist` with a hint, and no fake animation.
 
 | Option | Values | What it does |
 | --- | --- | --- |
-| `pulse` | `off` / `auto` / `always` | auto (default): show while Spotify or Music plays. always: keep the audio tap running and show whenever system audio is loud (YouTube and so on). |
+| `pulse` | `off` / `auto` / `always` | auto (default): show while Spotify or Music plays, or while a YouTube tab is open and the audio tap hears sound. always: keep the audio tap running and show whenever system audio is loud (YouTube and so on). |
 | `pulseHeight` | `1` / `2` | Rows of the spectrum. |
 
 Commands: `/lumen pulse` (status: helper, player, last error), `/lumen pulse setup`, `/lumen pulse off` and `/lumen pulse on` (pause or resume for this session).
