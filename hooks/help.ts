@@ -22,6 +22,7 @@ export const HELP = `# lumen
 | \`/lumen theme\` | theme picker: ↑↓ move, Enter apply, Esc close |
 | \`/lumen theme <name>\` | switch theme |
 | \`/lumen copy\` | copy the last reply |
+| \`/lumen copy cell\` | after dragging over a table, copy only the cell(s) of the column you started in (no borders, no neighbour columns) |
 | \`/lumen copy code [N]\` | copy the Nth-last code block (default 1) |
 | \`/lumen save <N> <path>\` | save the Nth-last code block to a file |
 | \`/lumen explain\` | explain the last error in this session |

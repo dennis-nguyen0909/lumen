@@ -306,3 +306,16 @@ test('/lumen music medium saves the size option', async ($, on) => {
   expect(String(out.text)).toMatch(/size set to medium/)
   expect(JSON.stringify(sets)).toContain('musicSize')
 })
+
+test('/lumen copy cell copies only the started column of a table selection', async ($, on) => {
+  const copied: unknown[] = []
+  on('ui.selection', () => ({ value: { text: 'Take a screenshot │ A chip │\n│    │      │ and describe' } }))
+  on('session.messages', () => ({ value: [] }))
+  on('ui.copy', (...args: unknown[]) => {
+    copied.push(args)
+    return { value: { isCopied: true } }
+  })
+  const out = await runLumen($, 'copy cell')
+  expect(String(out.text)).toMatch(/Copied the cell/)
+  expect(JSON.stringify(copied)).toContain('Take a screenshot and describe')
+})

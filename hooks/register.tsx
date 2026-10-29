@@ -8,7 +8,7 @@ import type { Bookmark, BranchStatus, TermEnv, TestSummary } from './dev'
 import { drawDiagram, drawGraphic } from './diagram'
 import { DEMO, HELP, HINT } from './help'
 import { parse } from './parse'
-import { copyReplyButton, copyReplyRule, isNarration, jsonOutputCard, renderBlocks, renderReply, renderSummary } from './render'
+import { inlinePlain, copyReplyButton, copyReplyRule, isNarration, jsonOutputCard, renderBlocks, renderReply, renderSummary } from './render'
 import { band, dangerRow, httpCard, outline, paneFrame, sectionHeader, stackCard, testCard, themeGallery, themePicker, turnFooter } from './render/devcards'
 import type { OutlineFile, OutlineTurn } from './render/devcards'
 import { renderLinear } from './render/linear'
@@ -20,6 +20,7 @@ import { clockSuffix, promptBubble } from './render/prompt'
 import type { PromptStyle } from './render/prompt'
 import { onAgentResult, onSpawn, onSpawned, onTaskNotification, onToolCall, summarize as summarizeAgents } from './dev/agents'
 import type { AgentRun } from './dev/agents'
+import { cellsFromSelection } from './dev/selection'
 import type { MusicPosition, MusicSize } from './dev/pulse'
 import { PGREP_PATTERN, PULSE_BANDS, barLevels, musicLayout, musicPalette, browserTabsScript, nowPlayingScript, parseBrowserTabs, parseNowPlaying, parsePulseLine, pulseBin, pulseCells, pulseDir, pulseStatus, runningBrowsers, shapeLevels, runningPlayers, splitLines, stepGate, trackLabel } from './dev/pulse'
 import type { NowPlaying, PulseGate, PulseMode, PulseView, WebTrack } from './dev/pulse'
@@ -84,6 +85,19 @@ const outputText = (output: unknown): string => {
     if (parts.length > 0) return parts.join('\n')
   }
   return ''
+}
+
+const tablesOf = (blocks: readonly Block[]): string[][][] => {
+  const out: string[][][] = []
+  const walk = (list: readonly Block[]) => {
+    for (const b of list) {
+      if (b.type === 'table') out.push([b.header, ...b.rows].map(row => row.map(cell => inlinePlain(cell))))
+      else if (b.type === 'quote' || b.type === 'alert' || b.type === 'details') walk(b.children)
+      else if (b.type === 'list') for (const item of b.items) walk(item.children)
+    }
+  }
+  walk(blocks)
+  return out
 }
 
 const codeBlocksOf = (blocks: readonly Block[]): string[] => {
@@ -437,6 +451,16 @@ async function pulseView($: EngineInterface, e: { requestId: string; surface: Re
   }
 }
 
+async function copyCell($: EngineInterface): Promise<string> {
+  const selected = await $.ui.selection()
+  if (!selected || selected.text.trim() === '') return 'Select some text first (drag over it), then run /lumen copy cell. Needs fullscreen mode.'
+  const tables = (await lastReplies($)).slice(-6).flatMap(m => tablesOf(parse(m.text)))
+  const picked = cellsFromSelection(selected.text, tables)
+  const result = await $.ui.copy({ text: picked.text })
+  if (!result.isCopied) return `Copy failed (${result.reason})`
+  return picked.isTable ? `Copied ${picked.cells === 1 ? 'the cell' : `${picked.cells} cells`} (${picked.text.length} chars), table borders and other columns left out.` : `Copied the selection (${picked.text.length} chars).`
+}
+
 async function switchTheme($: EngineInterface, name: string): Promise<string> {
   const result = await $.config.set({ key: `${$.plugin.name}.theme`, value: name })
   if (result.deny) return `Could not switch theme: ${result.deny}`
@@ -676,6 +700,7 @@ export const register: Register = async (on, options) => {
         const result = await $.ui.copy({ text: code })
         return { text: result.isCopied ? 'Copied the code block.' : `Copy failed (${result.reason})` }
       }
+      if (rest[0] === 'cell' || rest[0] === 'selection') return { text: await copyCell($) }
       const reply = (await lastReplies($)).at(-1)
       if (!reply) return { text: 'no reply yet.' }
       const result = await $.ui.copy({ text: reply.text })

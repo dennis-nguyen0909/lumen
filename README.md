@@ -185,6 +185,7 @@ Type these inside Claude Code. `/lumen` with no arguments prints the command lis
 | `/lumen theme <name>` | Switch theme and save it as the `theme` option |
 | `/lumen <name>` | Shortcut for the above, for example `/lumen dracula` or `/lumen random` |
 | `/lumen copy` | Copy the last reply |
+| `/lumen copy cell` | After you drag over part of a table, copy only the cells of the column the drag started in: no borders, no neighbouring columns, wrapped lines joined |
 | `/lumen copy code [N]` | Copy the Nth-last code block (default 1); use this when the mouse is disabled |
 | `/lumen save <N> <path>` | Save the Nth-last code block to a file (refuses to overwrite) |
 | `/lumen explain` | Explain the last error in the session |
