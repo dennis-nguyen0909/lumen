@@ -1,6 +1,6 @@
 {
   "name": "lumen",
-  "version": "0.4.15",
+  "version": "0.4.16",
   "description": "A richer Claude Code renderer and developer cockpit: themed markdown, diagrams and charts, usage band, outline pane and dev cards.",
   "author": {
     "name": "Duy Nguyen"
@@ -195,6 +195,12 @@
       "type": "boolean",
       "title": "Copy buttons",
       "description": "Copy buttons on code, tables, lists, quotes, diagrams and replies.",
+      "default": true
+    },
+    "refLinks": {
+      "type": "boolean",
+      "title": "Link MR and issue refs",
+      "description": "Turn !123 (GitLab merge request) and #12 (issue) in replies into links to the current repo's page, read from the git origin remote.",
       "default": true
     },
     "mermaid": {

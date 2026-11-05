@@ -105,7 +105,7 @@ To keep the plugin but fall back to Claude Code's own renderer, set the `enabled
 
 ### Markdown
 
-Real GFM parsing: responsive tables (they become cards when narrow), code blocks with copy and fold, GitHub alerts, task lists with progress, `<details>`, footnotes, inline TeX, safe links and highlighted numbers and paths. Pick your own `headingStyle`, `tableStyle` and `taskStyle`.
+Real GFM parsing: responsive tables (they become cards when narrow), code blocks with copy and fold, GitHub alerts, task lists with progress, `<details>`, footnotes, inline TeX, safe links and highlighted numbers and paths. `!123` and `#12` become clickable links to the merge request or issue in the current repo (from the `origin` remote; GitHub remotes link `#N` only; set `refLinks` to `false` to turn off). Pick your own `headingStyle`, `tableStyle` and `taskStyle`.
 
 ![Markdown demo: alert, table, code, task list, flowchart, pie, gantt, bar chart, details](docs/screenshots/markdown.png)
 
@@ -215,6 +215,7 @@ Options (from `.claude-plugin/plugin.json`):
 | `highlightNumbers` | `true` / `false` | `true` | Numbers, versions, durations, sizes and percentages in the number color. |
 | `highlightPaths` | `true` / `false` | `true` | File paths in the path color. |
 | `copyButtons` | `true` / `false` | `true` | Copy buttons on code, tables, lists, quotes, diagrams and replies. |
+| `refLinks` | `true` / `false` | `true` | Turn `!123` (GitLab merge request) and `#12` (issue) in replies into clickable links to the current repo, read from the git `origin` remote. No remote, no links. |
 | `mermaid` | `true` / `false` | `true` | Draw ```mermaid blocks as diagrams. Off shows the source. |
 | `mermaidAscii` | `true` / `false` | `false` | Use + - \| instead of box-drawing characters in diagrams. |
 

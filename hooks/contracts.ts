@@ -1,4 +1,5 @@
 import type { EngineInterface, RenderNode } from 'claude-code'
+import type { RepoRefs } from './render/refs'
 
 export type Rgb = string
 
@@ -78,6 +79,7 @@ export type RenderCtx = {
   drawGraphic?: (lang: string, source: string, columns: number) => GraphicResult | null
   isLinear?: boolean
   style?: RenderStyle
+  refs?: RepoRefs
 }
 
 export type RenderStyle = {

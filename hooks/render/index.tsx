@@ -10,6 +10,7 @@ import { borderProps, mutedBase, mutedProps, tint, withColumns } from './style'
 import { tableNaturalWidth, renderTable, BUTTONS_WIDTH } from './table'
 
 export { renderBlock, renderChildren } from './dispatch'
+export { parseRemote, refHref, type RepoRefs } from './refs'
 export { renderInline, flattenInline, inlinePlain, inlineMarkdown, tokenizePlain } from './inline'
 export { isDiagramLang } from './diagram'
 export { strWidth, charWidth, padTo } from './width'

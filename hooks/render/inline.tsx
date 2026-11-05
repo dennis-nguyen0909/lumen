@@ -3,6 +3,7 @@ import type { Inline, RenderCtx } from '../contracts'
 import { pushSeg, type Seg } from './seg'
 import { mutedBase, superscript, type Base, type NoteCtx } from './style'
 import { styleOf } from '../contracts'
+import { refHref, type RepoRefs } from './refs'
 
 const SECURE_HREF = /^https:\/\/[^\s\u0000-\u001f\u007f]+$/i
 const LOCAL_HREF = /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?:[/?#][^\s\u0000-\u001f\u007f]*)?$/i
@@ -28,9 +29,15 @@ const DISCLOSED = /^(?:https?|file|mailto):/i
 const TOKEN =
   /(?:~|\.{1,2})?\/[\w.@+~-]+(?:\/[\w.@+~-]+)*(?::\d+(?::\d+)?)?|[\w.@+-]+(?:\/[\w.@+-]+)+(?::\d+(?::\d+)?)?|v?\d+(?:[.,]\d+)*(?:ms|ns|us|µs|min|[smhd]|%|[KMGT]i?B?|x)?/g
 
+const REF_TOKEN = /(?:[\w.-]+(?:\/[\w.-]+)+)?[!#]\d+/.source
+
+const TOKEN_REFS = new RegExp(`${REF_TOKEN}|${TOKEN.source}`, 'g')
+
 const WORD = /[A-Za-z0-9_]/
 
-type Kind = 'number' | 'path'
+type Kind = 'number' | 'path' | 'ref'
+
+type Piece = { t: string; kind: Kind | null; href?: string }
 
 const classify = (m: string, before: string, after: string): Kind | null => {
   if (before !== '' && (WORD.test(before) || before === '.' || before === '-')) return null
@@ -46,17 +53,35 @@ const classify = (m: string, before: string, after: string): Kind | null => {
   return null
 }
 
-export const tokenizePlain = (text: string): { t: string; kind: Kind | null }[] => {
-  const out: { t: string; kind: Kind | null }[] = []
+const refOf = (m: string, before: string, after: string, refs: RepoRefs): string | null => {
+  if (before !== '' && (WORD.test(before) || before === '.' || before === '-' || before === '/')) return null
+  if (after !== '' && WORD.test(after)) return null
+  return refHref(m, refs)
+}
+
+export const tokenizePlain = (text: string, refs?: RepoRefs): Piece[] => {
+  const out: Piece[] = []
   let pos = 0
-  TOKEN.lastIndex = 0
+  const re = refs ? TOKEN_REFS : TOKEN
+  re.lastIndex = 0
   let m: RegExpExecArray | null
-  while ((m = TOKEN.exec(text)) !== null) {
+  while ((m = re.exec(text)) !== null) {
     const start = m.index
     const end = start + m[0].length
+    if (refs && /[!#]\d+$/.test(m[0])) {
+      const href = refOf(m[0], start > 0 ? text[start - 1]! : '', end < text.length ? text[end]! : '', refs)
+      if (href === null || !isSafeHref(href)) {
+        re.lastIndex = start + 1
+        continue
+      }
+      if (start > pos) out.push({ t: text.slice(pos, start), kind: null })
+      out.push({ t: m[0], kind: 'ref', href })
+      pos = end
+      continue
+    }
     const kind = classify(m[0], start > 0 ? text[start - 1]! : '', end < text.length ? text[end]! : '')
     if (m[0] === '') {
-      TOKEN.lastIndex++
+      re.lastIndex++
       continue
     }
     if (kind === null) continue
@@ -80,11 +105,19 @@ const walk = (inl: readonly Inline[], ctx: RenderCtx, style: Style, segs: Seg[],
   for (const n of inl) {
     switch (n.type) {
       case 'text': {
-        if (!autoColor || mono || style.color) {
+        if (!autoColor || style.color || (mono && !ctx.refs)) {
           pushSeg(segs, { ...style, t: n.value })
           break
         }
-        for (const piece of tokenizePlain(n.value)) {
+        for (const piece of tokenizePlain(n.value, ctx.refs)) {
+          if (piece.href) {
+            segs.push({ ...style, ...(mono ? {} : { color: tk.link }), underline: true, href: piece.href, t: piece.t })
+            continue
+          }
+          if (mono) {
+            pushSeg(segs, { ...style, t: piece.t })
+            continue
+          }
           const color =
             piece.kind === 'number' && st.highlightNumbers ? tk.number : piece.kind === 'path' && st.highlightPaths ? tk.path : undefined
           pushSeg(segs, color ? { ...style, color, t: piece.t } : { ...style, t: piece.t })

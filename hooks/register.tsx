@@ -12,6 +12,7 @@ import { copyReplyButton, copyReplyRule, isNarration, jsonOutputCard, renderBloc
 import { band, dangerRow, httpCard, outline, paneFrame, sectionHeader, stackCard, testCard, themeGallery, themePicker, turnFooter } from './render/devcards'
 import type { OutlineFile, OutlineTurn } from './render/devcards'
 import { renderLinear } from './render/linear'
+import { parseRemote, type RepoRefs } from './render/refs'
 import { searchPane } from './render/searchPane'
 import { editDiffCard, expandedShell, failureRow, quietRow, quietShellResult, resultDiffCard, writeCard } from './render/toolrows'
 import { quietGroup, toolCallRow, toolGroupRow } from './render/toolgroup'
@@ -171,6 +172,7 @@ const copy = async ($: EngineInterface, text: string, surface?: RenderSurface) =
 }
 
 const ctxFor = async ($: EngineInterface, e: { surface: RenderSurface; component: string; requestId: string; viewport?: { columns?: number } }, columns = usableWidth(e.viewport)): Promise<RenderCtx> => {
+  await refreshRefs($)
   const open = new Set(await read($, expanded))
   return {
     el: $.ui.resolve(e as Parameters<EngineInterface['ui']['resolve']>[0]),
@@ -191,6 +193,7 @@ const ctxFor = async ($: EngineInterface, e: { surface: RenderSurface; component
       : undefined,
     isLinear,
     style: renderStyle,
+    refs: repoRefs,
   }
 }
 
@@ -258,6 +261,29 @@ async function firstDrawnAt($: EngineInterface, id: string): Promise<number> {
   const stamp = await $.clock.now()
   $.clock.after(0, () => void $.state.set(slot, stamp, { ifVersion: 0 }))
   return stamp
+}
+
+let repoRefs: RepoRefs | undefined
+let refsRoot: string | undefined
+let refLinksOn = true
+
+async function refreshRefs($: EngineInterface) {
+  if (!refLinksOn) {
+    repoRefs = undefined
+    return
+  }
+  try {
+    const root = await $.session.root().catch(() => '') || (await $.session.cwd().catch(() => ''))
+    if (root === refsRoot) return
+    refsRoot = root
+    repoRefs = undefined
+    if (root === '') return
+    const ran = await $.process.run(['git', '-C', root, 'remote', 'get-url', 'origin'], { timeoutMs: 2000 }).catch(() => null)
+    const parsed = ran && ran.exitCode === 0 ? parseRemote(ran.stdout) : null
+    if (refsRoot === root) repoRefs = parsed ?? undefined
+  } catch {
+    repoRefs = undefined
+  }
 }
 
 async function refreshPlaces($: EngineInterface) {
@@ -332,6 +358,7 @@ export const register: Register = async (on, options) => {
 
   if (options.enabled === false) return
   isLinear = options.linear === true
+  refLinksOn = options.refLinks !== false
   graphicsOn = options.graphics !== 'text'
   agentsOptionOff = options.agents === false
   themeOverrides = overridesFromOptions(options as Record<string, unknown>)
