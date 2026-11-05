@@ -250,9 +250,9 @@ export const setupReport = (info: TerminalInfo, lumen: LumenSetupState): string 
   if (!info.mouse) {
     advice.push(
       ...alert('NOTE', 'Mouse is disabled', [
-        'Copy buttons cannot be clicked. Copy code and replies with the command instead.',
+        'Copy buttons cannot be clicked. Re-enable the mouse, or select text with your terminal\'s own selection.',
         '',
-        ...fenced('text', ['/lumen copy']),
+        ...fenced('bash', ['unset CLAUDE_CODE_DISABLE_MOUSE']),
       ]),
     )
   }

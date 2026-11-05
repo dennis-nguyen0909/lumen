@@ -3,8 +3,6 @@ import type { RenderNode } from 'claude-code'
 import type { RenderCtx } from '../contracts'
 import type { AgentSummary } from '../dev/agents'
 import { agentsChip } from './agents'
-import type { PulseView } from '../dev/pulse'
-import { pulseRow } from './pulse'
 import type { BranchStatus, Danger, HttpResponse, StackFrame, TestSummary } from '../dev'
 import { bar } from '../diagram'
 import { borderProps, mutedProps, tint } from './style'
@@ -122,7 +120,6 @@ export type BandData = {
   edits: { files: number; added: number; removed: number }
   notice?: { text: string; level: 'success' | 'warning' | 'danger' } | null
   agents?: AgentSummary
-  pulse?: PulseView | null
 }
 
 const levelColor = (ctx: RenderCtx, percent: number): string => {
@@ -188,28 +185,9 @@ export const band = (data: BandData, ctx: RenderCtx, meter: (p: number, w: numbe
     if (i > 0) joined.push(sep)
     joined.push(part)
   })
-  const row = (
+  return (
     <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
       {joined}
-    </Box>
-  )
-  if (!data.pulse) return row
-  const music = pulseRow(data.pulse, ctx)
-  const position = data.pulse.position ?? 'bottom'
-  if (position === 'left' || position === 'right') {
-    const side = <Box flexShrink={0} width={data.pulse.width ?? 32}>{music}</Box>
-    const rest = <Box flexGrow={1} flexShrink={1}>{row}</Box>
-    return (
-      <Box flexDirection="row" columnGap={2}>
-        {position === 'left' ? side : rest}
-        {position === 'left' ? rest : side}
-      </Box>
-    )
-  }
-  return (
-    <Box flexDirection="column">
-      {position === 'top' ? music : row}
-      {position === 'top' ? row : music}
     </Box>
   )
 }

@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, RenderElement, RenderNode, RenderSurface, Timer } from 'claude-code'
+import type { EngineInterface, Register, RenderElement, RenderNode, RenderSurface } from 'claude-code'
 
 import type { Block, RenderCtx, RenderStyle } from './contracts'
 import { DEFAULT_STYLE } from './contracts'
@@ -8,7 +8,7 @@ import type { Bookmark, BranchStatus, TermEnv, TestSummary } from './dev'
 import { drawDiagram, drawGraphic } from './diagram'
 import { DEMO, HELP, HINT } from './help'
 import { parse } from './parse'
-import { inlinePlain, copyReplyButton, copyReplyRule, isNarration, jsonOutputCard, renderBlocks, renderReply, renderSummary } from './render'
+import { copyReplyButton, copyReplyRule, isNarration, jsonOutputCard, renderBlocks, renderReply, renderSummary } from './render'
 import { band, dangerRow, httpCard, outline, paneFrame, sectionHeader, stackCard, testCard, themeGallery, themePicker, turnFooter } from './render/devcards'
 import type { OutlineFile, OutlineTurn } from './render/devcards'
 import { renderLinear } from './render/linear'
@@ -20,11 +20,6 @@ import { clockSuffix, promptBubble } from './render/prompt'
 import type { PromptStyle } from './render/prompt'
 import { onAgentResult, onSpawn, onSpawned, onTaskNotification, onToolCall, summarize as summarizeAgents } from './dev/agents'
 import type { AgentRun } from './dev/agents'
-import { cellsFromSelection } from './dev/selection'
-import type { MusicPosition, MusicSize } from './dev/pulse'
-import { PGREP_PATTERN, PULSE_BANDS, barLevels, musicLayout, musicPalette, browserTabsScript, nowPlayingScript, parseBrowserTabs, parseNowPlaying, parsePulseLine, pulseBin, pulseCells, pulseDir, pulseStatus, runningBrowsers, shapeLevels, runningPlayers, splitLines, stepGate, trackLabel } from './dev/pulse'
-import type { NowPlaying, PulseGate, PulseMode, PulseView, WebTrack } from './dev/pulse'
-import { pulseRow } from './render/pulse'
 import { agentCard, agentsChip, agentsPane, taskNotificationRow } from './render/agents'
 import { burnRate, costBurn, costRateText, burnChipData, pushSample } from './dev/burn'
 import type { CostSample, UsageSample } from './dev/burn'
@@ -87,19 +82,6 @@ const outputText = (output: unknown): string => {
   return ''
 }
 
-const tablesOf = (blocks: readonly Block[]): string[][][] => {
-  const out: string[][][] = []
-  const walk = (list: readonly Block[]) => {
-    for (const b of list) {
-      if (b.type === 'table') out.push([b.header, ...b.rows].map(row => row.map(cell => inlinePlain(cell))))
-      else if (b.type === 'quote' || b.type === 'alert' || b.type === 'details') walk(b.children)
-      else if (b.type === 'list') for (const item of b.items) walk(item.children)
-    }
-  }
-  walk(blocks)
-  return out
-}
-
 const codeBlocksOf = (blocks: readonly Block[]): string[] => {
   const out: string[] = []
   const walk = (list: readonly Block[]) => {
@@ -142,31 +124,6 @@ let agentsRun = 0
 let graphicsOn = true
 let places = { root: '', home: '' }
 let agentsOptionOff = false
-let pulseMode: PulseMode = 'auto'
-let pulseRows = 1
-let musicSize: MusicSize = 'small'
-let musicPosition: MusicPosition = 'bottom'
-let pulsePaused = false
-const pulseLive = {
-  playing: null as NowPlaying | null,
-  candidate: null as WebTrack | null,
-  polledAt: 0,
-  levels: [] as number[],
-  frames: 0,
-  error: null as string | null,
-  note: null as string | null,
-  helper: false,
-  running: false,
-  stop: false,
-  retryAt: 0,
-  gate: { shown: false, lastActiveAt: 0 } as PulseGate,
-  timer: null as Timer | null,
-  poller: null as Timer | null,
-  site: '',
-  columns: 0,
-  textMode: false,
-  tick: 0,
-}
 let toolStyle: ToolStyle = 'chat'
 let renderStyle: RenderStyle = DEFAULT_STYLE
 let clockMode: 'off' | '24h' | '12h' = 'off'
@@ -274,193 +231,6 @@ async function agentsOff($: EngineInterface): Promise<boolean> {
   return agentsOptionOff || (await read($, agentsHidden))
 }
 
-const pulseActiveMode = (): PulseMode => (pulsePaused ? 'off' : pulseMode)
-
-const pulsePalette = (): string[] | null => {
-  if (theme.isMono) return null
-  const raw = (PRESETS[theme.name] ?? theme).tokens
-  return musicPalette(raw.series ?? [], [raw.accent, raw.info, raw.tip])
-}
-
-async function queryNowPlaying($: EngineInterface): Promise<{ playing: NowPlaying | null; candidate: WebTrack | null }> {
-  const ps = await $.process.run(['pgrep', '-x', '-l', PGREP_PATTERN], { timeoutMs: 2000 }).catch(() => null)
-  if (!ps) return { playing: null, candidate: null }
-  for (const app of runningPlayers(ps.stdout)) {
-    const ran = await $.process.run(['osascript', '-e', nowPlayingScript(app)], { timeoutMs: 2000 }).catch(() => null)
-    if (!ran || ran.exitCode !== 0) {
-      pulseLive.note = ran ? (ran.stderr.split('\n')[0] ?? '').slice(0, 120) || 'osascript failed' : 'osascript unavailable'
-      continue
-    }
-    pulseLive.note = null
-    const found = parseNowPlaying(ran.stdout)
-    if (found) return { playing: found, candidate: null }
-  }
-  for (const app of runningBrowsers(ps.stdout)) {
-    const ran = await $.process.run(['osascript', '-e', browserTabsScript(app)], { timeoutMs: 2500 }).catch(() => null)
-    if (!ran || ran.exitCode !== 0) {
-      pulseLive.note = `${app}: ${ran ? (ran.stderr.split('\n')[0] ?? '').slice(0, 100) || 'osascript failed' : 'osascript unavailable'}`
-      continue
-    }
-    const found = parseBrowserTabs(ran.stdout)
-    if (found) return { playing: null, candidate: found }
-  }
-  return { playing: null, candidate: null }
-}
-
-async function runPulseHelper($: EngineInterface) {
-  pulseLive.running = true
-  pulseLive.stop = false
-  pulseLive.error = null
-  let rest = ''
-  let seen = 0
-  try {
-    const child = $.process.spawn({ argv: [pulseBin(places.home), '--bands', String(PULSE_BANDS)] })
-    for await (const piece of child) {
-      if (pulseLive.stop) break
-      const split = splitLines(rest, piece.text)
-      rest = split.rest
-      let failed = false
-      for (const line of split.lines) {
-        const parsed = parsePulseLine(line)
-        if (parsed?.kind === 'levels') {
-          pulseLive.levels = parsed.values
-          pulseLive.frames++
-          seen++
-        } else if (parsed?.kind === 'error') {
-          pulseLive.error = parsed.message
-          failed = true
-        }
-      }
-      if (failed) break
-      if (!pulseLive.gate.shown && seen >= 15) {
-        seen = 0
-        void stepPulse($)
-      }
-    }
-  } catch (err) {
-    pulseLive.error = err instanceof Error ? err.message.slice(0, 120) : 'helper failed'
-  }
-  if (!pulseLive.stop && !pulseLive.error) pulseLive.error = 'helper exited'
-  pulseLive.running = false
-  pulseLive.levels = []
-  pulseLive.frames = 0
-  if (!pulseLive.stop) pulseLive.retryAt = (await $.clock.now()) + 15000
-}
-
-async function stepPulse($: EngineInterface) {
-  const now = await $.clock.now()
-  const energy = pulseLive.frames > 0 ? Math.max(0, ...pulseLive.levels) : 0
-  pulseLive.frames = 0
-  const gate = stepGate(pulseLive.gate, { mode: pulseActiveMode(), playing: pulseLive.playing !== null, candidate: pulseLive.candidate !== null, energy, now })
-  const changed = gate.shown !== pulseLive.gate.shown
-  pulseLive.gate = { shown: gate.shown, lastActiveAt: gate.lastActiveAt }
-  const want = gate.wantHelper && !isLinear && pulseLive.helper && places.home !== ''
-  if (want && !pulseLive.running && now >= pulseLive.retryAt) void runPulseHelper($)
-  if (!want && pulseLive.running) pulseLive.stop = true
-  if (gate.shown && !isLinear && pulseLive.timer === null) pulseLive.timer = $.clock.every(33, () => void pulseFrame($))
-  if (!gate.shown && pulseLive.timer !== null) {
-    pulseLive.timer.cancel()
-    pulseLive.timer = null
-  }
-  if (changed || gate.shown) $.ui.invalidate('ui.render')
-}
-
-async function pulseFrame($: EngineInterface) {
-  pulseLive.tick++
-  if (pulseLive.tick % 30 === 0) void stepPulse($)
-  if (pulseLive.textMode) {
-    if (pulseLive.tick % 3 === 0) $.ui.invalidate('ui.render')
-    return
-  }
-  if (pulseLive.site === '' || pulseLive.columns === 0 || !pulseLive.running || pulseLive.levels.length === 0) return
-  const cells = pulseCells(barLevels(pulseRows > 1 ? shapeLevels(pulseLive.levels) : pulseLive.levels, pulseLive.columns), pulseRows, pulsePalette())
-  await $.ui.blit({ requestId: pulseLive.site, key: 'pulse', cells, columns: pulseLive.columns, rows: pulseRows }).catch(() => undefined)
-}
-
-async function pollPulse($: EngineInterface) {
-  if (pulseMode === 'off') return
-  try {
-    pulseLive.helper = places.home !== '' && (await $.fs.exists(pulseBin(places.home)))
-    const found = await queryNowPlaying($)
-    pulseLive.playing = found.playing
-    pulseLive.candidate = found.candidate
-    pulseLive.polledAt = await $.clock.now()
-  } catch {
-    pulseLive.playing = null
-    pulseLive.candidate = null
-  }
-  await stepPulse($)
-}
-
-function stopPulse() {
-  pulseLive.stop = true
-  pulseLive.poller?.cancel()
-  pulseLive.poller = null
-  pulseLive.timer?.cancel()
-  pulseLive.timer = null
-  pulseLive.gate = { shown: false, lastActiveAt: 0 }
-}
-
-async function setupPulse($: EngineInterface): Promise<string> {
-  if (places.home === '') return 'could not find your home directory.'
-  const src = `${$.plugin.root}/helpers/pulse/main.swift`
-  if (!(await $.fs.exists(src))) return `helper source not found: ${src}`
-  const out = pulseBin(places.home)
-  $.ui.toast('Building the music helper (swiftc)…', { timeoutMs: 6000 })
-  await $.process.run(['mkdir', '-p', pulseDir(places.home)], { timeoutMs: 5000 }).catch(() => null)
-  const built = await $.process.run(['swiftc', '-O', '-o', out, src], { timeoutMs: 300000 }).catch((err: unknown) => ({ exitCode: -1, stdout: '', stderr: err instanceof Error ? err.message : String(err) }))
-  if (built.exitCode !== 0) {
-    const detail = built.stderr.trim().split('\n').slice(-4).join('\n')
-    return `music helper build failed (swiftc exit ${built.exitCode}). Install the Xcode command line tools with xcode-select --install and retry.\n${detail}`
-  }
-  pulseLive.helper = true
-  pulseLive.retryAt = 0
-  void stepPulse($)
-  return `music helper built at ${out}. Allow System Audio Recording for your terminal in System Settings → Privacy & Security if macOS asks.`
-}
-
-async function pulseView($: EngineInterface, e: { requestId: string; surface: RenderSurface }, ctx: RenderCtx): Promise<PulseView | null> {
-  pulseLive.site = e.requestId
-  pulseLive.textMode = e.surface !== 'terminal'
-  if (pulseActiveMode() === 'off' || !pulseLive.gate.shown) return null
-  const np = pulseLive.playing
-  const layout = musicLayout(musicSize, musicPosition, ctx.columns)
-  const columns = ctx.isLinear ? 0 : layout.columns
-  pulseRows = layout.rows
-  const live = !ctx.isLinear && columns > 0 && pulseLive.running && pulseLive.levels.length > 0
-  pulseLive.columns = live ? columns : 0
-  const web = np ? null : pulseLive.candidate
-  if (!np && !web && !live) return null
-  const now = await $.clock.now()
-  const elapsed = np ? np.position + Math.max(0, now - pulseLive.polledAt) / 1000 : 0
-  return {
-    title: np ? trackLabel(np) : web ? (web.name ? `${trackLabel(web)} · ${web.source}` : web.source) : null,
-    elapsed: np && np.duration > 0 ? Math.min(np.duration, elapsed) : elapsed,
-    duration: np?.duration ?? 0,
-    levels: live ? barLevels(pulseRows > 1 ? shapeLevels(pulseLive.levels) : pulseLive.levels, columns) : null,
-    rows: pulseRows,
-    palette: pulsePalette(),
-    raster: e.surface === 'terminal',
-    hint: !live && (np !== null || web !== null) && !ctx.isLinear && (!pulseLive.helper || pulseLive.error !== null),
-    linear: ctx.isLinear === true,
-    columns,
-    untimed: np === null,
-    inline: layout.inline,
-    width: layout.width,
-    position: musicPosition,
-  }
-}
-
-async function copyCell($: EngineInterface): Promise<string> {
-  const selected = await $.ui.selection()
-  if (!selected || selected.text.trim() === '') return 'Select some text first (drag over it), then run /lumen copy cell. Needs fullscreen mode.'
-  const tables = (await lastReplies($)).slice(-6).flatMap(m => tablesOf(parse(m.text)))
-  const picked = cellsFromSelection(selected.text, tables)
-  const result = await $.ui.copy({ text: picked.text })
-  if (!result.isCopied) return `Copy failed (${result.reason})`
-  return picked.isTable ? `Copied ${picked.cells === 1 ? 'the cell' : `${picked.cells} cells`} (${picked.text.length} chars), table borders and other columns left out.` : `Copied the selection (${picked.text.length} chars).`
-}
-
 async function switchTheme($: EngineInterface, name: string): Promise<string> {
   const result = await $.config.set({ key: `${$.plugin.name}.theme`, value: name })
   if (result.deny) return `Could not switch theme: ${result.deny}`
@@ -473,27 +243,6 @@ async function pickTheme($: EngineInterface, name: string) {
   const text = await switchTheme($, name)
   await $.ui.close({ id: THEMES })
   $.ui.toast(`✓ ${text}`, { timeoutMs: 2500 })
-}
-
-async function pulseCommand($: EngineInterface, arg: string): Promise<string> {
-  if (arg === 'setup') return setupPulse($)
-  if (arg === 'small' || arg === 'medium' || arg === 'large' || arg === 'top' || arg === 'bottom' || arg === 'left' || arg === 'right') {
-    const isSize = arg === 'small' || arg === 'medium' || arg === 'large'
-    const result = await $.config.set({ key: `${$.plugin.name}.${isSize ? 'musicSize' : 'musicPosition'}`, value: arg })
-    if (result.deny) return `Could not change the music visualizer: ${result.deny}`
-    if (isSize) musicSize = arg
-    else musicPosition = arg
-    $.ui.invalidate('ui.render')
-    return `music visualizer ${isSize ? 'size' : 'position'} set to ${arg}.`
-  }
-  if (arg === 'off' || arg === 'on') {
-    if (pulseMode === 'off') return 'the music visualizer is off in the plugin options (Music visualizer in /config).'
-    pulsePaused = arg === 'off'
-    await stepPulse($)
-    return `music visualizer ${pulsePaused ? 'off' : 'on'} (the band is separate: /lumen band).`
-  }
-  pulseLive.helper = places.home !== '' && (await $.fs.exists(pulseBin(places.home)))
-  return pulseStatus({ mode: pulseMode, hidden: pulsePaused, helper: pulseLive.helper, bin: pulseBin(places.home), running: pulseLive.running, playing: pulseLive.playing, candidate: pulseLive.candidate, error: pulseLive.error, automationNote: pulseLive.note })
 }
 
 async function showNotice($: EngineInterface, text: string, level: 'success' | 'warning' | 'danger') {
@@ -585,9 +334,6 @@ export const register: Register = async (on, options) => {
   isLinear = options.linear === true
   graphicsOn = options.graphics !== 'text'
   agentsOptionOff = options.agents === false
-  pulseMode = oneOf(options.music, ['off', 'auto', 'always'] as const, 'auto')
-  musicSize = oneOf(options.musicSize, ['small', 'medium', 'large'] as const, 'small')
-  musicPosition = oneOf(options.musicPosition, ['bottom', 'top', 'left', 'right'] as const, 'bottom')
   themeOverrides = overridesFromOptions(options as Record<string, unknown>)
   toolStyle = oneOf(options.toolStyle, ['chat', 'tree-dim', 'tree-bold', 'classic'] as const, 'chat')
   clockMode = oneOf(options.clock, ['off', '24h', '12h'] as const, 'off')
@@ -610,14 +356,8 @@ export const register: Register = async (on, options) => {
     await loadTheme($, String(options.theme ?? ''))
     await refreshPlaces($)
     sessionStartedAt = await $.clock.now()
-    await $.command.register({ name: 'lumen', description: 'outline, agents, music, search, setup, export, band, theme, copy, save, explain, handoff, demo', argumentHint: '[outline|agents|music|search|setup|export|band|theme|copy|save|explain|handoff|demo]' })
+    await $.command.register({ name: 'lumen', description: 'outline, agents, search, setup, export, band, theme, save, explain, handoff, demo', argumentHint: '[outline|agents|search|setup|export|band|theme|save|explain|handoff|demo]' })
     void refreshGit($)
-    pulseLive.poller?.cancel()
-    pulseLive.poller = null
-    if (pulseMode !== 'off') {
-      void pollPulse($)
-      pulseLive.poller = $.clock.every(3000, () => void pollPulse($))
-    }
     $.clock.every(15000, () => void refreshGit($))
     return next(e)
   })
@@ -628,7 +368,6 @@ export const register: Register = async (on, options) => {
     const [sub = '', ...rest] = parts
     if (sub === '' || sub === 'help') return { text: HELP }
     if (sub === 'demo') return { text: DEMO }
-    if (sub === 'music' || sub === 'pulse') return { text: await pulseCommand($, rest[0] ?? '') }
     if (sub === 'agents' && (rest[0] === 'off' || rest[0] === 'on')) {
       if (rest[0] === 'on') {
         if (agentsOptionOff) return { text: 'Agent cards are off in the plugin options (Agent cards in /config).' }
@@ -693,19 +432,6 @@ export const register: Register = async (on, options) => {
       if (!PRESET_NAMES.includes(name) && name !== 'random') return { text: `Unknown theme “${name}”. Themes: ${PRESET_NAMES.join(', ')}, random` }
       return { text: await switchTheme($, name) }
     }
-    if (sub === 'copy') {
-      if (rest[0] === 'code') {
-        const code = await nthLastCode($, Math.max(1, Number(rest[1] ?? 1) || 1))
-        if (code === null) return { text: 'no code block found.' }
-        const result = await $.ui.copy({ text: code })
-        return { text: result.isCopied ? 'Copied the code block.' : `Copy failed (${result.reason})` }
-      }
-      if (rest[0] === 'cell' || rest[0] === 'selection') return { text: await copyCell($) }
-      const reply = (await lastReplies($)).at(-1)
-      if (!reply) return { text: 'no reply yet.' }
-      const result = await $.ui.copy({ text: reply.text })
-      return { text: result.isCopied ? 'Copied the last reply.' : `Copy failed (${result.reason})` }
-    }
     if (sub === 'save') {
       const n = Number(rest[0])
       const path = rest[1]
@@ -764,7 +490,6 @@ export const register: Register = async (on, options) => {
     }
     sessionChanges = []
     turnCount = 0
-    stopPulse()
     return next(e)
   })
 
@@ -1116,18 +841,7 @@ export const register: Register = async (on, options) => {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
-    if (!options.band || (await read($, bandHidden))) {
-      const ctx = await ctxFor($, e, e.props.bodyColumns)
-      const view = await pulseView($, e, ctx)
-      if (!view) return next(e)
-      const { Box } = ctx.el
-      return (
-        <Box flexDirection="column">
-          {await next(e)}
-          <Box flexDirection="row" justifyContent={musicPosition === 'right' ? 'flex-end' : 'flex-start'}>{asElement(pulseRow(view, ctx), ctx)}</Box>
-        </Box>
-      )
-    }
+    if (!options.band || (await read($, bandHidden))) return next(e)
     const usage = await $.session.usage()
     const now = await $.clock.now()
     const status = await read($, git)
@@ -1146,7 +860,6 @@ export const register: Register = async (on, options) => {
         costRate: costRateText(costBurn(costSamples, now)) || null,
         git: status,
         agents: hideAgents ? undefined : summarizeAgents(await readRuns($), now),
-        pulse: await pulseView($, e, ctx),
         notice: await read($, notice).then(n => (n && n.until > now ? { text: n.text, level: n.level } : null)),
         edits: touched.reduce((a, f) => ({ files: a.files + 1, added: a.added + f.added, removed: a.removed + f.removed }), { files: 0, added: 0, removed: 0 }),
       },

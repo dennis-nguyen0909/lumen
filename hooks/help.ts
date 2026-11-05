@@ -13,7 +13,6 @@ export const HELP = `# lumen
 | \`/lumen outline\` | open the Outline pane: turns, code blocks, files touched |
 | \`/lumen agents\` | open the Agents pane: running, done and failed subagents with type, time, tokens and report |
 | \`/lumen agents off\` / \`on\` | hide or bring back agent cards, the band chip, spinner agent stats and the Agents pane for this session (\`outline off\` and \`search off\` close those panes) |
-| \`/lumen music\` | music visualizer status (Spotify, Music, YouTube tabs); \`setup\` builds the audio helper, \`off\` / \`on\` turn it off or on, \`small\` / \`medium\` / \`large\` size, \`top\` / \`bottom\` / \`left\` / \`right\` position |
 | \`/lumen search [query]\` | search this session; bookmark and copy results |
 | \`/lumen setup\` | check your terminal and get fix-it advice |
 | \`/lumen export [file.html]\` | export this session as a standalone HTML page |
@@ -21,9 +20,6 @@ export const HELP = `# lumen
 | \`/lumen band\` | show or hide the cockpit band above the prompt |
 | \`/lumen theme\` | theme picker: ↑↓ move, Enter apply, Esc close |
 | \`/lumen theme <name>\` | switch theme |
-| \`/lumen copy\` | copy the last reply |
-| \`/lumen copy cell\` | after dragging over a table, copy only the cell(s) of the column you started in (no borders, no neighbour columns) |
-| \`/lumen copy code [N]\` | copy the Nth-last code block (default 1) |
 | \`/lumen save <N> <path>\` | save the Nth-last code block to a file |
 | \`/lumen explain\` | explain the last error in this session |
 | \`/lumen handoff\` | write a handoff summary of this session and copy it |

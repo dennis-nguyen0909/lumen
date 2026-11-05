@@ -87,7 +87,6 @@ To keep the plugin but fall back to Claude Code's own renderer, set the `enabled
 
 ## What's new in 0.4
 
-- **Music visualizer** — a spectrum above the prompt, synced to the audio you are listening to: `♪ Song — Artist  ▂▅▇█▆▃▂…  1:23 / 3:45`. It appears while Spotify, Music or YouTube (in a browser) is playing and disappears when it stops. It has its own switch (`music` option, `/lumen music off|on`), separate from the band: it still shows with the band off. See [Music visualizer](#music-visualizer).
 - **Agents off** — `/lumen agents off` (or the `agents` option) leaves Claude Code's own agent rows: no agent cards, band chip, spinner agent count or Agents pane. `/lumen agents on` brings them back.
 
 ## What's new in 0.3
@@ -175,7 +174,6 @@ Type these inside Claude Code. `/lumen` with no arguments prints the command lis
 | `/lumen demo` | Draw every element lumen supports |
 | `/lumen agents` | Agents pane: running, done and failed subagents with type, time, tokens and report |
 | `/lumen agents off` / `on` | Hide or bring back agent cards, the band chip, spinner agent count and the Agents pane for this session |
-| `/lumen music` | Music visualizer status; `setup` builds the helper, `off` / `on` turn it off or on for this session (independent of `/lumen band`) |
 | `/lumen outline` | Open the outline pane: turns, code blocks, files touched |
 | `/lumen search [text]` | Open the search pane, optionally with a query; supports bookmarks |
 | `/lumen setup` | Detect your terminal and report color, graphics, mouse, tmux and clipboard, with fix-its |
@@ -184,35 +182,11 @@ Type these inside Claude Code. `/lumen` with no arguments prints the command lis
 | `/lumen theme` | Theme picker: ↑↓ move, Enter apply, Esc close (with the swatch gallery) |
 | `/lumen theme <name>` | Switch theme and save it as the `theme` option |
 | `/lumen <name>` | Shortcut for the above, for example `/lumen dracula` or `/lumen random` |
-| `/lumen copy` | Copy the last reply |
-| `/lumen copy cell` | After you drag over part of a table, copy only the cells of the column the drag started in: no borders, no neighbouring columns, wrapped lines joined |
-| `/lumen copy code [N]` | Copy the Nth-last code block (default 1); use this when the mouse is disabled |
 | `/lumen save <N> <path>` | Save the Nth-last code block to a file (refuses to overwrite) |
 | `/lumen explain` | Explain the last error in the session |
 | `/lumen handoff` | Write a handoff summary of the session and copy it |
 
 ![/lumen setup report in Apple Terminal](docs/screenshots/setup.png)
-
-## Music visualizer
-
-A live spectrum row above the prompt, drawn as a pixel `Raster` in the band (text blocks `▁▂▃▄▅▆▇█` on surfaces without Raster; plain `Now playing: title — artist` in screen-reader mode). It needs the band on.
-
-Setup, once:
-
-1. `/lumen music setup` builds a small Swift helper with `swiftc` (install the Xcode command line tools with `xcode-select --install` if missing) into `~/.cache/lumen/lumen-pulse-v1` (kept across lumen updates; rebuilt only when the helper changes). Any YouTube page counts, the home page miniplayer included. macOS 14.2 or newer.
-2. When macOS asks, allow **System Audio Recording** for your terminal app (System Settings → Privacy & Security). The purple recording dot is macOS showing the audio tap; lumen reads only levels, never stores audio.
-3. The title and time come from Spotify or Music through AppleScript; allow the **Automation** prompt for them. lumen never launches either app.
-4. YouTube and YouTube Music are detected from browser tabs: Google Chrome, Arc, Brave Browser, Microsoft Edge, Chromium and Safari, only the ones already running. macOS asks for an **Automation** permission once per browser. lumen reads only tab titles and URLs (no JavaScript), keeps just the cleaned title and the source label (`YouTube` / `YouTube Music`), and never shows or logs URLs. A tab cannot say whether it is playing, so a YouTube tab is a candidate: the row shows `♪ title — artist · YouTube` with bars only while the audio tap hears sound, and hides after the usual quiet delay. It needs the helper from step 1.
-
-Without the helper you still get `♪ title — artist` with a hint, and no fake animation.
-
-| Option | Values | What it does |
-| --- | --- | --- |
-| `music` | `off` / `auto` / `always` | auto (default): show while Spotify or Music plays, or while a YouTube tab is open and the audio tap hears sound. always: keep the audio tap running and show whenever system audio is loud (YouTube and so on). |
-| `musicSize` | `small` / `medium` / `large` | small (default): one line, title and a short spectrum side by side. medium: full-width spectrum, 3 rows. large: full width, 6 rows. Bar colors follow the theme's chart palette. |
-| `musicPosition` | `bottom` / `top` / `left` / `right` | Where it sits around the band (default bottom); left/right put it beside the band stats. |
-
-Commands: `/lumen music` (status: helper, player, last error), `/lumen music setup`, `/lumen music off` and `/lumen music on` (for this session), `/lumen music small|medium|large` and `/lumen music top|bottom|left|right` (saved like the /config options). `/lumen pulse` still works as an old alias.
 
 ## Configuration
 
@@ -229,9 +203,6 @@ Options (from `.claude-plugin/plugin.json`):
 | `graphics` | `auto` / `text` | `auto` | auto: bar/line/pie charts draw as pixel graphics where the surface can (terminal Raster, desktop SVG). text: always text art. |
 | `toolOutput` | `full` / `quiet` | `full` | full: Claude Code's own tool output plus lumen cards. quiet: calls that only read (Read, Grep, Glob, read-only shell) draw one summary line; edits show a diff card; errors always show. |
 | `agents` | `true` / `false` | `true` | Agent cards, the agents chip in the band, agent stats in the spinner and the /lumen agents pane. Off leaves Claude Code's own agent rows. |
-| `music` | `off` / `auto` / `always` | `auto` | Live music visualizer above the prompt; see Music visualizer. |
-| `musicSize` | `small` / `medium` / `large` | `small` | Size of the music visualizer. |
-| `musicPosition` | `bottom` / `top` / `left` / `right` | `bottom` | Where the music visualizer sits around the band. |
 | `diffCards` | `true` / `false` | `true` | Draw Edit and Write calls as a diff card with +/- stats. |
 | `linear` | `true` / `false` | `false` | Linear plain text: no boxes, borders or colors; tables and lists read out row by row. |
 | `toolRows` | `true` / `false` | `true` | Draw each tool call and each collapsed group as one quiet line with a status dot (Used 3 claude-in-chrome computers · 1 failed ●). |
@@ -290,7 +261,7 @@ set -ga terminal-overrides ',*:Tc'
 tmux source-file ~/.tmux.conf
 ```
 
-**SSH.** Copy buttons write to your local clipboard with OSC 52. Your terminal must allow OSC 52 (enable "clipboard access" in iTerm2 and similar), and inside tmux the passthrough setting above is required. If copying still fails, use `/lumen copy`.
+**SSH.** Copy buttons write to your local clipboard with OSC 52. Your terminal must allow OSC 52 (enable "clipboard access" in iTerm2 and similar), and inside tmux the passthrough setting above is required. If copying still fails, select the text with your terminal's own selection.
 
 **Truecolor.** If your terminal supports it but lumen reports 256 colors:
 
@@ -314,7 +285,7 @@ Run `/lumen setup` any time to see what lumen detected.
 
 **Replies look doubled or flicker.** Another mod that redraws replies is enabled next to lumen. Two mods drawing the same reply conflict; disable one with `claude plugin disable <name>@<marketplace>` (`claude plugin list` shows them).
 
-**Copy buttons do nothing.** The mouse may be disabled (`CLAUDE_CODE_DISABLE_MOUSE=1`). Use `/lumen copy` or `/lumen copy code`.
+**Copy buttons do nothing.** The mouse may be disabled (`CLAUDE_CODE_DISABLE_MOUSE=1`). Unset it to re-enable the mouse, or select text with your terminal's own selection.
 
 **Charts look blocky or are text only.** Pixel charts need a terminal that draws them; Apple Terminal does not. `graphics: text` forces text art.
 

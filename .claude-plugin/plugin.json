@@ -1,6 +1,6 @@
 {
   "name": "lumen",
-  "version": "0.4.14",
+  "version": "0.4.15",
   "description": "A richer Claude Code renderer and developer cockpit: themed markdown, diagrams and charts, usage band, outline pane and dev cards.",
   "author": {
     "name": "Duy Nguyen"
@@ -63,40 +63,6 @@
       "title": "Agent cards",
       "description": "Agent cards, the agents chip in the band, agent stats in the spinner and the /lumen agents pane. Off leaves Claude Code's own agent rows.",
       "default": true
-    },
-    "music": {
-      "type": "string",
-      "title": "Music visualizer",
-      "description": "A live music spectrum above the prompt, independent of the cockpit band (it shows even with band off or /lumen band hidden). auto: while Spotify or Music is playing, or a YouTube / YouTube Music tab is open in a browser and audio is loud. always: whenever system audio is loud (keeps the audio tap running). off: never. Needs /lumen music setup for live bars.",
-      "default": "auto",
-      "options": [
-        "off",
-        "auto",
-        "always"
-      ]
-    },
-    "musicSize": {
-      "type": "string",
-      "title": "Music visualizer size",
-      "description": "small: one line, title and a short spectrum side by side. medium: title line plus a full-width spectrum 3 rows tall. large: full width, 6 rows tall.",
-      "default": "small",
-      "options": [
-        "small",
-        "medium",
-        "large"
-      ]
-    },
-    "musicPosition": {
-      "type": "string",
-      "title": "Music visualizer position",
-      "description": "Where the visualizer sits around the cockpit band: bottom (under it), top (above it), left or right (beside it). With the band off, left/right align it.",
-      "default": "bottom",
-      "options": [
-        "bottom",
-        "top",
-        "left",
-        "right"
-      ]
     },
     "diagramHints": {
       "type": "boolean",

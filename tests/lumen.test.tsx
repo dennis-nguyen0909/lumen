@@ -252,11 +252,6 @@ test('quadrant chart draws instead of source', async $ => {
 const runLumen = ($: { command: { run: (i: never) => Promise<{ text?: unknown }> } }, args: string) =>
   $.command.run({ command: 'lumen', args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 100 } } as never)
 
-test('/lumen pulse reports status', async $ => {
-  const out = await runLumen($, 'music')
-  expect(String(out.text)).toMatch(/music: auto/)
-  expect(String(out.text)).toMatch(/helper:/)
-})
 
 test('/lumen agents off hides agent cards and the pane', async ($, on) => {
   engineRow(on)
@@ -296,26 +291,4 @@ test('theme picker pane draws a focused select with every theme', async ($, on) 
   await ui.unmount()
 })
 
-test('/lumen music medium saves the size option', async ($, on) => {
-  const sets: unknown[] = []
-  on('config.set', (...args: unknown[]) => {
-    sets.push(args)
-    return { value: 'medium' }
-  })
-  const out = await runLumen($, 'music medium')
-  expect(String(out.text)).toMatch(/size set to medium/)
-  expect(JSON.stringify(sets)).toContain('musicSize')
-})
 
-test('/lumen copy cell copies only the started column of a table selection', async ($, on) => {
-  const copied: unknown[] = []
-  on('ui.selection', () => ({ value: { text: 'Take a screenshot │ A chip │\n│    │      │ and describe' } }))
-  on('session.messages', () => ({ value: [] }))
-  on('ui.copy', (...args: unknown[]) => {
-    copied.push(args)
-    return { value: { isCopied: true } }
-  })
-  const out = await runLumen($, 'copy cell')
-  expect(String(out.text)).toMatch(/Copied the cell/)
-  expect(JSON.stringify(copied)).toContain('Take a screenshot and describe')
-})

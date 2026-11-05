@@ -82,7 +82,7 @@ describe('setupReport', () => {
   test('other advice', () => {
     const r = setupReport(detectTerminal({ SSH_TTY: '/dev/pts/0', CLAUDE_CODE_DISABLE_MOUSE: '1', LANG: 'C' }), lumen)
     expect(r).toContain('OSC 52')
-    expect(r).toContain('/lumen copy')
+    expect(r).toContain('unset CLAUDE_CODE_DISABLE_MOUSE')
     expect(r).toContain('LANG=en_US.UTF-8')
     expect(r).toContain('COLORTERM=truecolor')
   })
